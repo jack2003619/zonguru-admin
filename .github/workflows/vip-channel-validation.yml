@@ -1,5 +1,8 @@
 name: VIP Channel validation
 on:
+  push:
+    branches:
+      - feature/vip-channel-admin-controls
   pull_request:
     paths:
       - "server.js"
