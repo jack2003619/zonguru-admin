@@ -765,7 +765,7 @@ app.use('/api/admin', auth, async (req,res,next)=>{
     return proxyBackend(req,res,'/api/admin'+p);
   }
   // VIP Channel gallery management is stored in the platform backend.
-  if((p==='/vip-channel' && req.method==='GET') || (p==='/vip-channel/items' && req.method==='POST') || (/^\\/vip-channel\\/items\\/[^/]+$/.test(p) && ['PUT','DELETE'].includes(req.method))){
+  if((p==='/vip-channel' && req.method==='GET') || (p==='/vip-channel/items' && req.method==='POST') || (p.startsWith('/vip-channel/items/') && ['PUT','DELETE'].includes(req.method))){
     if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
     const result=await proxyBackend(req,res,'/api/admin'+p);
     if(req.method!=='GET')await audit(req.admin,'VIP_CHANNEL_MEDIA_CHANGE','Changed VIP Channel gallery media',{});
