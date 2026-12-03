@@ -759,6 +759,29 @@ async function proxyBackend(req,res,targetPath){
 }
 app.use('/api/admin', auth, async (req,res,next)=>{
   const p=req.path;
+  // Activation profit settings live in the authoritative platform backend.
+  if(p==='/vip-channel/activation-settings' && ['GET','PUT'].includes(req.method)){
+    if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+    return proxyBackend(req,res,'/api/admin'+p);
+  }
+  // Route VIP Channel PIN changes through the platform backend and enforce
+  // the same user ownership boundary used by other sensitive account changes.
+  const vipPinResetMatch=p.match(/^\/users\/([^/]+)\/reset-vip-channel-pin$/);
+  if(vipPinResetMatch && req.method==='POST'){
+    try{
+      const headers={'Content-Type':'application/json'};
+      if(req.headers.authorization)headers.Authorization=req.headers.authorization;
+      const listResponse=await fetch(BACKEND_URL+'/api/admin/users',{method:'GET',headers});
+      const raw=await listResponse.text();let listData={};try{listData=JSON.parse(raw)}catch{}
+      if(!listResponse.ok||listData.success!==true||!Array.isArray(listData.users))
+        return res.status(listResponse.status||502).json({success:false,message:listData.message||'Unable to verify user in platform backend'});
+      const target=listData.users.find(u=>String(u._id||u.id)===String(vipPinResetMatch[1])&&u.role==='user');
+      if(!target)return res.status(404).json({success:false,message:'User not found in platform backend'});
+      if(!isSuperAdmin(req)&&String(target.ownerAdminId||'')!==String(req.admin.id))
+        return res.status(403).json({success:false,message:'This user is outside your invite-code scope'});
+      return proxyBackend(req,res,'/api/admin'+p);
+    }catch(e){console.error('VIP Channel PIN reset proxy:',e.message);return res.status(502).json({success:false,message:'Main backend unavailable; PIN was not confirmed changed'});}
+  }
   const txPath=p==='/transactions' || p.startsWith('/transactions/');
   const productPath=p.startsWith('/products');
   // User and Customer Service routes are handled locally below against the
