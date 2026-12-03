@@ -788,6 +788,8 @@ app.use('/api/admin', auth, async (req,res,next)=>{
     }
   }
   if(vipChannelPath) return proxyBackend(req,res,'/api/admin'+p);
+  const vipPinResetMatch=p.match(/^\\/users\\/([^/]+)\\/reset-vip-channel-pin$/);
+  if(vipPinResetMatch&&req.method==='POST')return proxyBackend(req,res,'/api/admin'+p);
   if(!isCore) return next();
   if(p==='/deposit-addresses'){
     if(req.method==='GET') return proxyBackend(req,res,'/api/public/deposit-addresses');
