@@ -698,7 +698,9 @@ app.use('/api/admin', auth, async (req,res,next)=>{
   // Transactions must stay on this server so second-admin ownership
   // checks are applied to lists and approve/reject actions. Only proof-image
   // reads are proxied to the platform backend.
-  const isCore=(txPath&&(req.method==='GET'||req.method==='POST'))
+  const vipChannelPath=p.startsWith('/vip-channel');
+  const isCore=(vipChannelPath&&(req.method==='GET'||req.method==='POST'||req.method==='PUT'||req.method==='PATCH'||req.method==='DELETE'))
+    ||(txPath&&(req.method==='GET'||req.method==='POST'))
     ||((req.method==='GET'||req.method==='POST')&&productPath)
     ||((req.method==='GET'||req.method==='PUT'||req.method==='PATCH'||req.method==='DELETE')&&p==='/deposit-addresses');
   const ruleMatch=p.match(/^\/users\/([^/]+)\/insufficient-balance$/);
@@ -785,6 +787,9 @@ app.use('/api/admin', auth, async (req,res,next)=>{
       return res.status(502).json({success:false,message:'Main backend unavailable; bank information was not confirmed saved'});
     }
   }
+  if(vipChannelPath) return proxyBackend(req,res,'/api/admin'+p);
+  const vipPinResetMatch=p.match(/^\/users\/([^/]+)\/reset-vip-channel-pin$/);
+  if(vipPinResetMatch&&req.method==='POST')return proxyBackend(req,res,'/api/admin'+p);
   if(!isCore) return next();
   if(p==='/deposit-addresses'){
     if(req.method==='GET') return proxyBackend(req,res,'/api/public/deposit-addresses');

@@ -1,0 +1,33 @@
+name: VIP Channel validation
+on:
+  push:
+    branches:
+      - feature/vip-channel-admin-controls
+  pull_request:
+    paths:
+      - "server.js"
+      - "public/admin.html"
+      - ".github/workflows/vip-channel-validation.yml"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check admin API server syntax
+        run: node --check server.js
+      - name: Check inline admin page scripts
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('public/admin.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(s => s.trim());
+          if (!scripts.length) throw new Error('No inline scripts found');
+          scripts.forEach((source, index) => {
+            try { new Function(source); }
+            catch (error) { throw new Error('Inline script ' + (index + 1) + ': ' + error.message); }
+          });
+          console.log('Validated ' + scripts.length + ' inline script(s).');
+          NODE
