@@ -60,3 +60,5 @@ jobs:
           console.log('Audit summary:', JSON.stringify(report.metadata?.vulnerabilities || {}));
           if (!Object.keys(vulnerabilities).length) console.log('No known vulnerabilities found.');
           NODE
+
+# dependency audit workflow sync
