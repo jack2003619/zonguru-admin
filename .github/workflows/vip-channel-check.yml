@@ -31,7 +31,7 @@ jobs:
           const fs = require('fs');
           const vm = require('vm');
           const html = fs.readFileSync('public/vip-channel-operations.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
           if (!scripts.length) throw new Error('No inline script found');
           for (const [i, match] of scripts.entries()) new vm.Script(match[1], { filename: 'vip-channel-operations.html#script' + i });
           console.log('VIP Channel Operations page script syntax OK');
