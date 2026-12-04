@@ -514,6 +514,62 @@ app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) =>
   }
 });
 
+app.get('/api/vip-channel-admin/chat/:userId', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId))
+      return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const user = await User.findOne({
+      _id: req.params.userId,
+      role: 'user',
+      vipChannelOwnerAdminId: req.vipChannelAdmin.id
+    }).select('_id username email phone').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    const messages = await Message.find({
+      userId: user._id,
+      $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }]
+    }).sort({ createdAt: 1 }).lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, user, messages });
+  } catch (error) {
+    console.error('VIP Channel chat load:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load customer service chat' });
+  }
+});
+
+app.post('/api/vip-channel-admin/chat/:userId/reply', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId))
+      return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const text = String(req.body?.text || '').trim();
+    if (!text) return res.status(400).json({ success: false, message: 'Reply is required' });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: 'Reply is too long' });
+    const user = await User.findOne({
+      _id: req.params.userId,
+      role: 'user',
+      vipChannelOwnerAdminId: req.vipChannelAdmin.id
+    }).select('_id username').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    const message = await Message.create({
+      userId: user._id,
+      subject: 'Customer Service',
+      sender: 'admin',
+      text,
+      read: false,
+      createdAt: new Date()
+    });
+    await audit(
+      { id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username },
+      'VIP_CHANNEL_CHAT_REPLY',
+      'Customer Service reply sent to ' + String(user.username || user._id),
+      { targetUserId: user._id }
+    );
+    res.status(201).json({ success: true, message });
+  } catch (error) {
+    console.error('VIP Channel chat reply:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to send customer service reply' });
+  }
+});
+
 app.get('/api/vip-channel-admin/activations', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }).select('_id username').lean();
