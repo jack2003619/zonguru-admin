@@ -46,6 +46,7 @@ const userSchema = new mongoose.Schema({
   vipLevel: { type: Number, default: 0, min: 0, max: 3 },
   currency: { type: String, default: 'USDT' },
   totalProfit: { type: Number, default: 0 },
+  vipChannelProfitRate: { type: Number, default: null, min: 0, max: 100 },
   referralCode: String,
   referredBy: String,
   avatarUrl: { type: String, default: '' },
@@ -80,6 +81,7 @@ const msgSchema = new mongoose.Schema({
   subject: { type: String, default: 'Customer Service' },
   sender: String,
   text: String,
+  image: { type: String, default: '' },
   read: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'messages', strict: false });
@@ -2284,6 +2286,134 @@ app.delete('/api/admin/live-activities/:id', auth, async (req, res) => {
     res.status(500).json({ success: false, message: 'Unable to delete live activity item' });
   }
 });
+
+
+
+// VIP Channel operations: isolated to VIP Channel users and shared platform records.
+function vipChannelUserFilterForMain() {
+  return { role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] };
+}
+async function vipChannelScopedUser(req, userId, isMain) {
+  if (!mongoose.isValidObjectId(userId)) return null;
+  const filter = isMain
+    ? vipChannelUserFilterForMain()
+    : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+  return User.findOne({ ...filter, _id: userId }).select('_id username email phone vipChannelOwnerAdminId vipChannelProfitRate').lean();
+}
+async function vipChannelSetProfitRate(req, res, userId, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const user = await vipChannelScopedUser(req, userId, isMain);
+    if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    const raw = req.body?.profitRate;
+    let rate = null;
+    if (raw !== null && raw !== '' && raw !== undefined) {
+      rate = Number(raw);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100)
+        return res.status(400).json({ success: false, message: 'Profit rate must be between 0 and 100 percent' });
+    }
+    await User.updateOne({ _id: user._id }, { $set: { vipChannelProfitRate: rate } });
+    await audit(isMain ? req.admin : req.vipChannelAdmin, 'VIP_CHANNEL_USER_PROFIT_RATE', rate === null
+      ? 'Reset VIP Channel user profit rate to assigned-admin default for ' + user.username
+      : 'Set VIP Channel user profit rate to ' + rate + '% for ' + user.username, { targetUserId: user._id });
+    return res.json({ success: true, userId: String(user._id), profitRate: rate, message: rate === null ? 'User profit rate reset to default' : 'User profit rate saved' });
+  } catch (error) {
+    console.error('VIP Channel user profit rate:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to save user profit rate' });
+  }
+}
+app.post('/api/main-admin/vip-channel/users/:id/profit-rate', auth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, true));
+app.post('/api/vip-channel-admin/users/:id/profit-rate', vipChannelAdminAuth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, false));
+
+async function vipChannelListUsers(isMain, req) {
+  const filter = isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+  return User.find(filter).select('_id username email phone vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelProfitRate createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+}
+async function vipChannelChatList(req, res, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const users = await vipChannelListUsers(isMain, req);
+    const ids = users.map(u => u._id);
+    const messages = ids.length ? await Message.find({ userId: { $in: ids }, subject: 'Customer Service' }).sort({ createdAt: -1 }).limit(20000).lean() : [];
+    const latest = new Map(), unread = new Map();
+    for (const m of messages) {
+      const id = String(m.userId);
+      if (!latest.has(id)) latest.set(id, m);
+      if (m.sender === 'user' && !m.read) unread.set(id, (unread.get(id) || 0) + 1);
+    }
+    return res.json({ success: true, chats: users.map(u => ({
+      userId: String(u._id), username: u.username || '', email: u.email || '', phone: u.phone || '',
+      vipAdmin: u.vipChannelOwnerAdminUsername || '', latestMessage: latest.get(String(u._id)) || null,
+      unread: unread.get(String(u._id)) || 0
+    })) });
+  } catch (error) {
+    console.error('VIP Channel chat inbox:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load VIP Channel chats' });
+  }
+}
+async function vipChannelChatThread(req, res, userId, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const user = await vipChannelScopedUser(req, userId, isMain);
+    if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    await Message.updateMany({ userId: user._id, sender: 'user', read: false }, { $set: { read: true } });
+    const messages = await Message.find({ userId: user._id, subject: 'Customer Service' }).sort({ createdAt: 1 }).limit(2000).lean();
+    return res.json({ success: true, user, messages });
+  } catch (error) {
+    console.error('VIP Channel chat thread:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load chat conversation' });
+  }
+}
+async function vipChannelChatReply(req, res, userId, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const user = await vipChannelScopedUser(req, userId, isMain);
+    if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    const text = String(req.body?.text || '').trim();
+    const image = String(req.body?.image || '').trim();
+    if (!text && !image) return res.status(400).json({ success: false, message: 'Message or image is required' });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: 'Message is too long' });
+    if (image && (!/^data:image\\/(jpeg|jpg|png|webp);base64,/i.test(image) || image.length > 1600000))
+      return res.status(400).json({ success: false, message: 'Invalid or oversized image' });
+    const message = await Message.create({
+      userId: user._id, subject: 'Customer Service', sender: 'admin',
+      senderName: String((isMain ? req.admin : req.vipChannelAdmin).username || 'Customer Service'),
+      text, image, read: false, createdAt: new Date()
+    });
+    await audit(isMain ? req.admin : req.vipChannelAdmin, 'VIP_CHANNEL_CHAT_REPLY', 'Replied to VIP Channel user ' + user.username, { targetUserId: user._id });
+    return res.status(201).json({ success: true, message });
+  } catch (error) {
+    console.error('VIP Channel chat reply:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to send chat reply' });
+  }
+}
+app.get('/api/main-admin/vip-channel/chats', auth, (req, res) => vipChannelChatList(req, res, true));
+app.get('/api/vip-channel-admin/chats', vipChannelAdminAuth, (req, res) => vipChannelChatList(req, res, false));
+app.get('/api/main-admin/vip-channel/chats/:userId', auth, (req, res) => vipChannelChatThread(req, res, req.params.userId, true));
+app.get('/api/vip-channel-admin/chats/:userId', vipChannelAdminAuth, (req, res) => vipChannelChatThread(req, res, req.params.userId, false));
+app.post('/api/main-admin/vip-channel/chats/:userId/reply', auth, (req, res) => vipChannelChatReply(req, res, req.params.userId, true));
+app.post('/api/vip-channel-admin/chats/:userId/reply', vipChannelAdminAuth, (req, res) => vipChannelChatReply(req, res, req.params.userId, false));
+
+async function vipChannelTransactions(req, res, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const users = await vipChannelListUsers(isMain, req);
+    const ids = users.map(u => u._id);
+    const transactions = ids.length ? await Transaction.find({ userId: { $in: ids } }).sort({ createdAt: -1 }).limit(5000).lean() : [];
+    const names = new Map(users.map(u => [String(u._id), u]));
+    return res.json({ success: true, transactions: transactions.map(t => ({
+      ...t, username: names.get(String(t.userId))?.username || '',
+      email: names.get(String(t.userId))?.email || '',
+      vipAdmin: names.get(String(t.userId))?.vipChannelOwnerAdminUsername || ''
+    })) });
+  } catch (error) {
+    console.error('VIP Channel transactions:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load VIP Channel transactions' });
+  }
+}
+app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
+app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) => vipChannelTransactions(req, res, false));
+
 
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
 const server = app.listen(PORT, () => console.log(`Zonguru admin server running on port ${PORT}`));
