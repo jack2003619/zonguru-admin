@@ -765,7 +765,7 @@ app.post('/api/main-admin/vip-channel/users/:id/balance', auth, async (req, res)
   }
 });
 
-app.patch('/api/vip-channel-admin/users/:id/status'app.patch('/api/vip-channel-admin/users/:id/status', vipChannelAdminAuth, async (req, res) => {
+app.patch('/api/vip-channel-admin/users/:id/status', vipChannelAdminAuth, async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
     if (typeof req.body?.suspended !== 'boolean') return res.status(400).json({ success: false, message: 'Suspended status is required' });
