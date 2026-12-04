@@ -1,0 +1,27 @@
+name: VIP Channel Admin branch checks
+on:
+  push:
+    branches: [feature/vip-channel-independent-admin]
+  pull_request:
+    branches: [feature/vip-channel-gallery]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check admin server JavaScript syntax
+        run: node --check server.js
+      - name: Check VIP Channel Admin page script
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('public/vip-channel-admin.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found');
+          for (const [i, match] of scripts.entries()) new vm.Script(match[1], { filename: 'vip-channel-admin.html#script' + i });
+          console.log('VIP Channel Admin page script syntax OK');
+          NODE
