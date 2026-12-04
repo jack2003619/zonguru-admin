@@ -298,7 +298,7 @@ function normalizeTelegramSupportUrl(value) {
   return 'https://t.me/' + parsed.pathname.replace(/^\/+|\/+$/g, '');
 }
 
-function makeVipChannelInviteCode()function makeVipChannelInviteCode() {
+function makeVipChannelInviteCode() {
   return 'VIP-' + crypto.randomBytes(6).toString('hex').toUpperCase();
 }
 
