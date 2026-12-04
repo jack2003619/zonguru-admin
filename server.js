@@ -728,10 +728,38 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
     }
     const amount = Number(result.amount ?? delta);
     const balance = Number(result.newBalance ?? result.balances?.USDT ?? result.user?.balances?.USDT ?? result.user?.balance ?? 0);
+    let transactionId = result.transactionId || result.transaction?._id || null;
+    if (!transactionId) {
+      try {
+        const ledger = await Transaction.create({
+          userId: targetUser._id,
+          type: amount > 0 ? 'admin_balance_add' : 'admin_balance_subtract',
+          amount: Number(Math.abs(amount).toFixed(2)),
+          currency: 'USDT',
+          convertedAmountUSDT: Number(Math.abs(amount).toFixed(2)),
+          status: 'approved',
+          note: 'VIP Channel Admin balance ' + (amount > 0 ? 'add' : 'subtract') + ' by ' + String(actor.username || 'Admin'),
+          details: {
+            adminId: String(actor.id || ''),
+            adminUsername: String(actor.username || 'Admin'),
+            source: 'vip-channel-admin-balance-proxy',
+            signedAmountUSDT: amount,
+            previousBalanceUSDT: Number(result.previousBalance ?? NaN),
+            newBalanceUSDT: balance
+          },
+          reviewedAt: new Date(),
+          createdAt: new Date()
+        });
+        transactionId = String(ledger._id);
+      } catch (ledgerError) {
+        console.error('VIP Channel balance ledger write failed after confirmed balance update:', ledgerError.message);
+      }
+    }
     await audit({ id: actor.id, username: actor.username }, amount > 0 ? 'VIP_CHANNEL_BALANCE_ADD' : 'VIP_CHANNEL_BALANCE_SUBTRACT',
       (amount > 0 ? '+' : '') + amount.toFixed(2) + ' USDT for VIP Channel user ' + targetUser.username + '; new balance ' + balance.toFixed(2) + ' USDT',
       { targetUserId: targetUser._id });
-    return res.json({ ...result, success: true, message: 'User balance updated successfully' });
+    const message = transactionId ? 'User balance updated successfully' : 'Balance updated, but its transaction record could not be saved. Do not repeat the adjustment; contact support.';
+    return res.json({ ...result, success: true, transactionId, message });
   } catch (error) {
     console.error('VIP Channel balance proxy:', error.message);
     return res.status(502).json({ success: false, message: 'Platform backend unavailable. Balance was not confirmed; check the account before retrying.' });
