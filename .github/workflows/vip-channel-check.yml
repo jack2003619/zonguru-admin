@@ -25,3 +25,12 @@ jobs:
           for (const [i, match] of scripts.entries()) new vm.Script(match[1], { filename: 'vip-channel-admin.html#script' + i });
           console.log('VIP Channel Admin page script syntax OK');
           NODE
+      - name: Report dependency audit findings
+        run: |
+          npm audit --json > audit.json || true
+          node - <<'NODE'
+          const report = require('./audit.json');
+          const entries = Object.entries(report.vulnerabilities || {});
+          if (!entries.length) console.log('No dependency advisories found.');
+          for (const [name, v] of entries) console.log(name + ': ' + v.severity + ', direct=' + v.isDirect + ', fix=' + JSON.stringify(v.fixAvailable));
+          NODE
