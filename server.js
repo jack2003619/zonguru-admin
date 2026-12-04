@@ -717,7 +717,7 @@ app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
 async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) {
   try {
     const backendToken = jwt.sign(
-      { id: String(actor.id), username: String(actor.username || 'VIP Admin'), role: 'admin', adminType: actor.adminType || 'vip_channel_admin' },
+      { id: String(actor.id), username: String(actor.username || 'VIP Admin'), role: 'admin', adminType: actor.adminType || 'vip_channel_admin', platformScope: 'vip-channel' },
       JWT_SECRET,
       { expiresIn: '2m' }
     );
@@ -1275,7 +1275,7 @@ app.put('/api/admin/deposit-addresses', auth, async (req,res)=>{try{if(!isSuperA
 /* Admin data is handled directly against the same Zonguru MongoDB used by the platform backend.
    Keep these routes local so admin actions do not depend on a missing /api/internal bridge. */
 /* Core platform data is authoritative in the deployed Zonguru backend database. */
-const BACKEND_URL=String(process.env.BACKEND_URL||'https://zonguru-jack-api.onrender.com').replace(/\/$/,'');
+const BACKEND_URL=String(process.env.BACKEND_URL||'https://zonguru-vip-staging-backend.onrender.com').replace(/\/$/,'');
 async function proxyBackend(req,res,targetPath){
   try{
     const headers={'Content-Type':'application/json'};
