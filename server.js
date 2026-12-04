@@ -503,7 +503,7 @@ app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-      .select('username email phone currency balances balance totalProfit vipLevel vipChannelSuspended createdAt')
+      .select('username email phone currency balances balance totalProfit vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
@@ -698,7 +698,7 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended createdAt').sort({ createdAt: -1 }).limit(5000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
   } catch (error) {
