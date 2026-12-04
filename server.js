@@ -504,7 +504,7 @@ app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-      .select('username email phone currency balances balance totalProfit vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
+      .select('username email phone currency balances balance totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
@@ -796,6 +796,33 @@ app.post('/api/vip-channel-admin/users/:id/balance', vipChannelAdminAuth, async 
   } catch (error) {
     console.error('VIP Admin balance adjustment:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user balance' });
+  }
+});
+
+app.post('/api/vip-channel-admin/users/:id/credit-points', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const amount = Number(req.body?.amount);
+    if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1000000000)
+      return res.status(400).json({ success: false, message: 'Enter a non-zero whole-number credit points amount' });
+    const ownerFilter = { _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+    const target = await User.findOne(ownerFilter).select('_id username').lean();
+    if (!target) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    const updated = await User.findOneAndUpdate(
+      { ...ownerFilter, $expr: { $gte: [{ $add: [{ $ifNull: ['$creditPoints', 0] }, amount] }, 0] } },
+      [{ $set: { creditPoints: { $add: [{ $ifNull: ['$creditPoints', 0] }, amount] } } }],
+      { new: true, projection: { username: 1, creditPoints: 1 } }
+    ).lean();
+    if (!updated) return res.status(400).json({ success: false, message: 'Insufficient credit points. The balance cannot go below zero.' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username },
+      amount > 0 ? 'VIP_CHANNEL_CREDIT_POINTS_ADD' : 'VIP_CHANNEL_CREDIT_POINTS_SUBTRACT',
+      (amount > 0 ? 'Added ' : 'Subtracted ') + Math.abs(amount) + ' credit points for VIP user ' + updated.username + '. New total: ' + Number(updated.creditPoints || 0),
+      { targetUserId: req.params.id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, username: updated.username, creditPoints: Number(updated.creditPoints || 0), adjustedBy: amount });
+  } catch (error) {
+    console.error('VIP Admin credit points adjustment:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user credit points' });
   }
 });
 
