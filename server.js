@@ -151,6 +151,7 @@ const vipChannelAdminSchema = new mongoose.Schema({
   profitRate: { type: Number, default: 3, enum: [3, 6, 9, 12, 25] },
   minActivationUSDT: { type: Number, default: 1, min: 0.01 },
   maxActivationUSDT: { type: Number, default: 100000, min: 0.01 },
+  supportTelegramUrl: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { collection: 'vip_channel_admins', strict: false });
@@ -273,14 +274,31 @@ async function vipChannelAdminAuth(req, res, next) {
     if (payload.role !== 'vip_channel_admin' || payload.adminType !== 'vip_channel_admin') throw new Error('Invalid VIP admin token');
     const account = await VipChannelAdmin.findOne({ _id: payload.id, active: true }).select('+passwordHash').lean();
     if (!account) return res.status(403).json({ success: false, message: 'VIP Channel Admin account is inactive' });
-    req.vipChannelAdmin = { id: String(account._id), username: account.username, profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT, maxActivationUSDT: account.maxActivationUSDT };
+    req.vipChannelAdmin = { id: String(account._id), username: account.username, profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT, maxActivationUSDT: account.maxActivationUSDT, supportTelegramUrl: account.supportTelegramUrl || '' };
     next();
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired VIP Channel Admin session' });
   }
 }
 
-function makeVipChannelInviteCode() {
+
+function normalizeTelegramSupportUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^@[A-Za-z0-9_]{5,32}$/.test(raw)) return 'https://t.me/' + raw.slice(1);
+  let parsed;
+  try { parsed = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); }
+  catch { throw new Error('Enter a valid Telegram username or https://t.me link'); }
+  if (!['t.me', 'www.t.me', 'telegram.me', 'www.telegram.me'].includes(parsed.hostname.toLowerCase()) ||
+      parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+      !/^\/(?:\+)?[A-Za-z0-9_.-]{5,100}\/?$/.test(parsed.pathname) ||
+      parsed.search || parsed.hash) {
+    throw new Error('Use a Telegram username (@name) or a public https://t.me/name link');
+  }
+  return 'https://t.me/' + parsed.pathname.replace(/^\/+|\/+$/g, '');
+}
+
+function makeVipChannelInviteCode()function makeVipChannelInviteCode() {
   return 'VIP-' + crypto.randomBytes(6).toString('hex').toUpperCase();
 }
 
@@ -455,14 +473,32 @@ app.get('/api/vip-channel-admin/me', vipChannelAdminAuth, async (req, res) => {
   try {
     const invite = await VipChannelInviteCode.findOne({ ownerVipAdminId: req.vipChannelAdmin.id, active: true }).sort({ createdAt: -1 }).lean();
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, admin: req.vipChannelAdmin, inviteCode: invite?.code || '' });
+    res.json({ success: true, admin: req.vipChannelAdmin, inviteCode: invite?.code || '', supportTelegramUrl: req.vipChannelAdmin.supportTelegramUrl || '' });
   } catch (error) {
     console.error('VIP Admin profile:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel Admin profile' });
   }
 });
 
-app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
+
+app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const supportTelegramUrl = normalizeTelegramSupportUrl(req.body?.supportTelegramUrl);
+    const account = await VipChannelAdmin.findOneAndUpdate(
+      { _id: req.vipChannelAdmin.id, active: true },
+      { $set: { supportTelegramUrl, updatedAt: new Date() } },
+      { new: true }
+    ).select('username supportTelegramUrl profitRate minActivationUSDT maxActivationUSDT');
+    if (!account) return res.status(404).json({ success: false, message: 'VIP Channel Admin account not found' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_SUPPORT_UPDATE', 'Updated VIP Channel customer service Telegram contact');
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, supportTelegramUrl: account.supportTelegramUrl || '', message: 'Customer service contact saved' });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Unable to save customer service contact' });
+  }
+});
+
+app.get('/api/vip-channel-admin/users'app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
       .select('username email phone currency balances balance totalProfit vipLevel vipChannelSuspended createdAt')
@@ -604,14 +640,14 @@ app.get('/api/main-admin/vip-channel/admins', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
     const [admins, codes, counts] = await Promise.all([
-      VipChannelAdmin.find().select('username active profitRate minActivationUSDT maxActivationUSDT createdAt').sort({ createdAt: -1 }).lean(),
+      VipChannelAdmin.find().select('username active profitRate minActivationUSDT maxActivationUSDT supportTelegramUrl createdAt').sort({ createdAt: -1 }).lean(),
       VipChannelInviteCode.find().sort({ createdAt: 1 }).lean(),
       User.aggregate([{ $match: { role: 'user', vipChannelOwnerAdminId: { $ne: null } } }, { $group: { _id: '$vipChannelOwnerAdminId', count: { $sum: 1 } } }])
     ]);
     const codeMap = new Map(codes.map(code => [String(code.ownerVipAdminId), code]));
     const countMap = new Map(counts.map(row => [String(row._id), row.count]));
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, admins: admins.map(item => ({ id: String(item._id), username: item.username, active: item.active !== false, profitRate: item.profitRate, minActivationUSDT: item.minActivationUSDT, maxActivationUSDT: item.maxActivationUSDT, userCount: countMap.get(String(item._id)) || 0, inviteCode: codeMap.get(String(item._id))?.code || '', inviteActive: codeMap.get(String(item._id))?.active === true, createdAt: item.createdAt })) });
+    res.json({ success: true, admins: admins.map(item => ({ id: String(item._id), username: item.username, active: item.active !== false, profitRate: item.profitRate, minActivationUSDT: item.minActivationUSDT, maxActivationUSDT: item.maxActivationUSDT, supportTelegramUrl: item.supportTelegramUrl || '', userCount: countMap.get(String(item._id)) || 0, inviteCode: codeMap.get(String(item._id))?.code || '', inviteActive: codeMap.get(String(item._id))?.active === true, createdAt: item.createdAt })) });
   } catch (error) {
     console.error('List VIP Channel Admins:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel Admins' });
@@ -625,6 +661,7 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
     const account = await VipChannelAdmin.findById(req.params.id);
     if (!account) return res.status(404).json({ success: false, message: 'VIP Channel Admin not found' });
     if (typeof req.body?.active === 'boolean') account.active = req.body.active;
+    if (req.body?.supportTelegramUrl !== undefined) account.supportTelegramUrl = normalizeTelegramSupportUrl(req.body.supportTelegramUrl);
     if (req.body?.password !== undefined) {
       const password = String(req.body.password);
       if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: 'Password must be 8–128 characters' });
@@ -668,7 +705,67 @@ app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   }
 });
 
-app.patch('/api/vip-channel-admin/users/:id/status', vipChannelAdminAuth, async (req, res) => {
+
+async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) {
+  try {
+    const backendToken = jwt.sign(
+      { id: String(actor.id), username: String(actor.username || 'VIP Admin'), role: 'admin', adminType: actor.adminType || 'vip_channel_admin' },
+      JWT_SECRET,
+      { expiresIn: '2m' }
+    );
+    const remote = await fetch(BACKEND_URL + '/api/admin/users/' + encodeURIComponent(String(targetUser._id)) + '/balance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + backendToken },
+      body: JSON.stringify({ amount: delta, currency: 'USDT' })
+    });
+    const raw = await remote.text();
+    let result;
+    try { result = JSON.parse(raw); } catch { result = { success: false, message: 'Platform backend returned an invalid response' }; }
+    if (!remote.ok || result.success !== true) {
+      return res.status(remote.status || 502).json({ success: false, message: result.message || 'Platform backend did not confirm the balance update' });
+    }
+    const amount = Number(result.amount ?? delta);
+    const balance = Number(result.newBalance ?? result.balances?.USDT ?? result.user?.balances?.USDT ?? result.user?.balance ?? 0);
+    await audit({ id: actor.id, username: actor.username }, amount > 0 ? 'VIP_CHANNEL_BALANCE_ADD' : 'VIP_CHANNEL_BALANCE_SUBTRACT',
+      (amount > 0 ? '+' : '') + amount.toFixed(2) + ' USDT for VIP Channel user ' + targetUser.username + '; new balance ' + balance.toFixed(2) + ' USDT',
+      { targetUserId: targetUser._id });
+    return res.json({ ...result, success: true, message: 'User balance updated successfully' });
+  } catch (error) {
+    console.error('VIP Channel balance proxy:', error.message);
+    return res.status(502).json({ success: false, message: 'Platform backend unavailable. Balance was not confirmed; check the account before retrying.' });
+  }
+}
+
+app.post('/api/vip-channel-admin/users/:id/balance', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 100000000) return res.status(400).json({ success: false, message: 'Enter a non-zero amount within the allowed limit' });
+    const target = await User.findOne({ _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }).select('_id username vipChannelOwnerAdminId').lean();
+    if (!target) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    return applyVipChannelBalanceChange(req, res, target, Number(amount.toFixed(2)), req.vipChannelAdmin);
+  } catch (error) {
+    console.error('VIP Admin balance adjustment:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user balance' });
+  }
+});
+
+app.post('/api/main-admin/vip-channel/users/:id/balance', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 100000000) return res.status(400).json({ success: false, message: 'Enter a non-zero amount within the allowed limit' });
+    const target = await User.findOne({ _id: req.params.id, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('_id username vipChannelOwnerAdminId').lean();
+    if (!target) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    return applyVipChannelBalanceChange(req, res, target, Number(amount.toFixed(2)), req.admin);
+  } catch (error) {
+    console.error('Main Admin VIP balance adjustment:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user balance' });
+  }
+});
+
+app.patch('/api/vip-channel-admin/users/:id/status'app.patch('/api/vip-channel-admin/users/:id/status', vipChannelAdminAuth, async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
     if (typeof req.body?.suspended !== 'boolean') return res.status(400).json({ success: false, message: 'Suspended status is required' });
