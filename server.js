@@ -566,7 +566,7 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: { $ne: null } }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt createdAt').sort({ createdAt: -1 }).limit(5000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
   } catch (error) {
@@ -578,7 +578,7 @@ app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/activations', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: { $ne: null } }).select('_id username vipChannelOwnerAdminUsername').lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('_id username vipChannelOwnerAdminUsername').lean();
     const ids = users.map(user => user._id);
     const activations = ids.length ? await VipChannelActivation.find({ userId: { $in: ids } }).sort({ startedAt: -1 }).limit(5000).lean() : [];
     const userMap = new Map(users.map(user => [String(user._id), user]));
@@ -597,7 +597,7 @@ app.patch('/api/main-admin/vip-channel/users/:id/assignment', auth, async (req, 
     const targetAdminId = String(req.body?.vipAdminId || '');
     const targetAdmin = await VipChannelAdmin.findOne({ _id: targetAdminId, active: true }).lean();
     if (!targetAdmin) return res.status(400).json({ success: false, message: 'Select an active VIP Channel Admin' });
-    const user = await User.findOneAndUpdate({ _id: req.params.id, role: 'user', vipChannelOwnerAdminId: { $ne: null } }, { $set: { vipChannelOwnerAdminId: String(targetAdmin._id), vipChannelOwnerAdminUsername: targetAdmin.username } }, { new: true });
+    const user = await User.findOneAndUpdate({ _id: req.params.id, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }, { $set: { vipChannelOwnerAdminId: String(targetAdmin._id), vipChannelOwnerAdminUsername: targetAdmin.username } }, { new: true });
     if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
     await audit(req.admin, 'VIP_CHANNEL_USER_REASSIGN', 'Reassigned VIP Channel user ' + user.username + ' to ' + targetAdmin.username, { targetUserId: user._id });
     res.json({ success: true, user: { id: String(user._id), username: user.username, vipAdmin: targetAdmin.username } });
