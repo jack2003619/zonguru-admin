@@ -51,7 +51,7 @@ button{border:1px solid #39465b;border-radius:9px;padding:10px 14px;background:#
 </section>
 </main>
 <script>
-const API='https://zonguru-vip-staging-backend.onrender.com';
+const API='https://zonguru-vip-staging-admin-api.onrender.com';
 let session=null,admins=[];
 const $=id=>document.getElementById(id);
 async function request(path,opts={}){opts.headers={...(opts.headers||{}),'Content-Type':'application/json'};if(session?.token)opts.headers.Authorization='Bearer '+session.token;const r=await fetch(API+path,opts);const d=await r.json().catch(()=>({success:false,message:'Server returned invalid JSON'}));if(!r.ok||d.success===false)throw new Error(d.message||'Request failed ('+r.status+')');return d}
