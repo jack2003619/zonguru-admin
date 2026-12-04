@@ -2485,6 +2485,39 @@ async function vipChannelTransactions(req, res, isMain) {
     return res.status(500).json({ success: false, message: 'Unable to load VIP Channel transactions' });
   }
 }
+
+async function reviewVipChannelTransaction(req, res, isMain, decision) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const transactionId = String(req.params.id || '');
+    if (!mongoose.isValidObjectId(transactionId)) return res.status(400).json({ success: false, message: 'Invalid transaction id' });
+    const tx = await Transaction.findById(transactionId).select('userId type status').lean();
+    if (!tx || !['deposit','withdrawal'].includes(String(tx.type))) return res.status(404).json({ success: false, message: 'VIP Channel transaction not found' });
+    const user = await User.findOne({ _id: tx.userId, ...(isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }) }).select('_id username vipChannelOwnerAdminId').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Transaction is outside your VIP Channel users' });
+    if (tx.status !== 'pending') return res.status(409).json({ success: false, message: 'Transaction already reviewed' });
+    const actor = isMain ? req.admin : req.vipChannelAdmin;
+    const backendToken = jwt.sign({ id: String(actor.id), username: String(actor.username || 'VIP Channel Admin'), role: 'admin', adminType: isMain ? 'superadmin' : 'vip_channel_admin' }, JWT_SECRET, { expiresIn: '2m' });
+    const remote = await fetch(BACKEND_URL + '/api/admin/transactions/' + transactionId + '/' + decision, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + backendToken },
+      body: JSON.stringify({ reason: String(req.body?.reason || '').slice(0, 1000), note: String(req.body?.note || '').slice(0, 1000) })
+    });
+    const raw = await remote.text();
+    let result; try { result = JSON.parse(raw); } catch { result = { success: false, message: 'Platform backend returned invalid JSON' }; }
+    if (!remote.ok || result.success !== true) return res.status(remote.status || 502).json({ success: false, message: result.message || 'Transaction review was not confirmed' });
+    await audit({ id: actor.id, username: actor.username }, 'VIP_CHANNEL_TRANSACTION_' + decision.toUpperCase(), decision + 'd VIP Channel ' + tx.type + ' for ' + user.username, { targetUserId: user._id, targetTransactionId: tx._id });
+    return res.json({ success: true, transaction: result.transaction || null, message: 'Transaction ' + decision + 'd successfully' });
+  } catch (error) {
+    console.error('VIP Channel transaction review:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to review VIP Channel transaction' });
+  }
+}
+app.post('/api/main-admin/vip-channel/transactions/:id/approve', auth, (req, res) => reviewVipChannelTransaction(req, res, true, 'approve'));
+app.post('/api/main-admin/vip-channel/transactions/:id/reject', auth, (req, res) => reviewVipChannelTransaction(req, res, true, 'reject'));
+app.post('/api/vip-channel-admin/transactions/:id/approve', vipChannelAdminAuth, (req, res) => reviewVipChannelTransaction(req, res, false, 'approve'));
+app.post('/api/vip-channel-admin/transactions/:id/reject', vipChannelAdminAuth, (req, res) => reviewVipChannelTransaction(req, res, false, 'reject'));
+
 app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
 app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) => vipChannelTransactions(req, res, false));
 
