@@ -25,6 +25,17 @@ jobs:
           for (const [i, match] of scripts.entries()) new vm.Script(match[1], { filename: 'vip-channel-admin.html#script' + i });
           console.log('VIP Channel Admin page script syntax OK');
           NODE
+      - name: Check VIP Channel Operations page script
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('public/vip-channel-operations.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found');
+          for (const [i, match] of scripts.entries()) new vm.Script(match[1], { filename: 'vip-channel-operations.html#script' + i });
+          console.log('VIP Channel Operations page script syntax OK');
+          NODE
       - name: Report dependency audit findings
         run: |
           npm install --ignore-scripts --no-audit
