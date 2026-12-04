@@ -98,7 +98,7 @@ const auditSchema = new mongoose.Schema({
 const User = mongoose.model('AdminUser', userSchema);
 const Product = mongoose.model('AdminProduct', productSchema);
 const Transaction = mongoose.model('AdminTransaction', txSchema);
-const Message = mongoose.model('AdminMessage', msgSchema);
+const Message = mongoose.model('AdminMessage', msgSchema, 'messages');
 const Audit = mongoose.model('AdminAudit', auditSchema);
 const AdminActivity = mongoose.model('AdminActivity', new mongoose.Schema({
   eventType:String,userId:mongoose.Schema.Types.ObjectId,username:String,email:String,phone:String,
