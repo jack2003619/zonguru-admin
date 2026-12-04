@@ -130,10 +130,11 @@ const platformSettingSchema = new mongoose.Schema({
 }, { collection: 'platform_settings', strict: false });
 const PlatformSetting = mongoose.model('AdminPlatformSetting', platformSettingSchema);
 const vipChannelMediaSchema = new mongoose.Schema({
-  type: { type: String, enum: ['banner','entry','gallery'], required: true, index: true },
+  type: { type: String, enum: ['banner','entry','gallery','video'], required: true, index: true },
   title: { type: String, default: '', maxlength: 120 },
   caption: { type: String, default: '', maxlength: 240 },
-  image: { type: String, required: true },
+  image: { type: String, default: '' },
+  videoUrl: { type: String, default: '' },
   sortOrder: { type: Number, default: 0, min: 0, max: 9999 },
   active: { type: Boolean, default: true, index: true },
   ownerVipAdminId: { type: String, default: null, index: true },
@@ -544,13 +545,14 @@ app.post('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) =
     const title = String(req.body?.title || '').trim();
     const caption = String(req.body?.caption || '').trim();
     const image = String(req.body?.image || '').trim();
+    const videoUrl = String(req.body?.videoUrl || '').trim();
     const sortOrder = Number(req.body?.sortOrder || 0);
-    if (!['banner', 'entry', 'gallery'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
+    if (!['banner', 'entry', 'gallery', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
     if (title.length > 120 || caption.length > 240) return res.status(400).json({ success: false, message: 'Title or caption is too long' });
     if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024)
       return res.status(400).json({ success: false, message: 'Upload a PNG, JPG, WEBP or GIF image up to 9 MB' });
     if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
-    const item = await VipChannelMedia.create({ type, title, caption, image, sortOrder, active: true, ownerVipAdminId: req.vipChannelAdmin.id, ownerVipAdminUsername: req.vipChannelAdmin.username });
+    const item = await VipChannelMedia.create({ type, title, caption, image: type === 'video' ? '' : image, videoUrl: type === 'video' ? videoUrl : '', sortOrder, active: true, ownerVipAdminId: req.vipChannelAdmin.id, ownerVipAdminUsername: req.vipChannelAdmin.username });
     await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_CREATE', 'Added VIP Channel ' + type + ' content: ' + title);
     res.status(201).json({ success: true, item });
   } catch (error) {
