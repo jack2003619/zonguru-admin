@@ -465,7 +465,7 @@ app.get('/api/vip-channel-admin/me', vipChannelAdminAuth, async (req, res) => {
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-      .select('username email phone currency balances balance totalProfit vipLevel createdAt')
+      .select('username email phone currency balances balance totalProfit vipLevel vipChannelSuspended createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
@@ -659,12 +659,49 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended createdAt').sort({ createdAt: -1 }).limit(5000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
   } catch (error) {
     console.error('Main Admin VIP Channel users:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel users' });
+  }
+});
+
+app.patch('/api/vip-channel-admin/users/:id/status', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    if (typeof req.body?.suspended !== 'boolean') return res.status(400).json({ success: false, message: 'Suspended status is required' });
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id },
+      { $set: { vipChannelSuspended: req.body.suspended, vipChannelSuspendedAt: req.body.suspended ? new Date() : null } },
+      { new: true }
+    ).select('username vipChannelSuspended');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_USER_STATUS', (req.body.suspended ? 'Suspended ' : 'Reactivated ') + 'VIP Channel user ' + user.username);
+    res.json({ success: true, user: { username: user.username, suspended: user.vipChannelSuspended === true } });
+  } catch (error) {
+    console.error('VIP Admin user status:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update VIP Channel user status' });
+  }
+});
+
+app.patch('/api/main-admin/vip-channel/users/:id/status', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    if (typeof req.body?.suspended !== 'boolean') return res.status(400).json({ success: false, message: 'Suspended status is required' });
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] },
+      { $set: { vipChannelSuspended: req.body.suspended, vipChannelSuspendedAt: req.body.suspended ? new Date() : null } },
+      { new: true }
+    ).select('username vipChannelSuspended');
+    if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    await audit(req.admin, 'VIP_CHANNEL_USER_STATUS', (req.body.suspended ? 'Suspended ' : 'Reactivated ') + 'VIP Channel user ' + user.username, { targetUserId: user._id });
+    res.json({ success: true, user: { username: user.username, suspended: user.vipChannelSuspended === true } });
+  } catch (error) {
+    console.error('Main Admin VIP user status:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update VIP Channel user status' });
   }
 });
 
