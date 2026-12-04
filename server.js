@@ -451,9 +451,15 @@ app.post('/api/vip-channel-admin/login', async (req, res) => {
   }
 });
 
-app.get('/api/vip-channel-admin/me', vipChannelAdminAuth, (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json({ success: true, admin: req.vipChannelAdmin });
+app.get('/api/vip-channel-admin/me', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const invite = await VipChannelInviteCode.findOne({ ownerVipAdminId: req.vipChannelAdmin.id, active: true }).sort({ createdAt: -1 }).lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, admin: req.vipChannelAdmin, inviteCode: invite?.code || '' });
+  } catch (error) {
+    console.error('VIP Admin profile:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load VIP Channel Admin profile' });
+  }
 });
 
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
@@ -599,7 +605,7 @@ app.get('/api/main-admin/vip-channel/admins', auth, async (req, res) => {
   try {
     const [admins, codes, counts] = await Promise.all([
       VipChannelAdmin.find().select('username active profitRate minActivationUSDT maxActivationUSDT createdAt').sort({ createdAt: -1 }).lean(),
-      VipChannelInviteCode.find().sort({ createdAt: -1 }).lean(),
+      VipChannelInviteCode.find().sort({ createdAt: 1 }).lean(),
       User.aggregate([{ $match: { role: 'user', vipChannelOwnerAdminId: { $ne: null } } }, { $group: { _id: '$vipChannelOwnerAdminId', count: { $sum: 1 } } }])
     ]);
     const codeMap = new Map(codes.map(code => [String(code.ownerVipAdminId), code]));
