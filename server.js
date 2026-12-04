@@ -715,10 +715,12 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
       JWT_SECRET,
       { expiresIn: '2m' }
     );
+    const adjustmentId = crypto.randomUUID();
+    const requestStartedAt = new Date();
     const remote = await fetch(BACKEND_URL + '/api/admin/users/' + encodeURIComponent(String(targetUser._id)) + '/balance', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + backendToken },
-      body: JSON.stringify({ amount: delta, currency: 'USDT' })
+      body: JSON.stringify({ amount: delta, currency: 'USDT', adjustmentId })
     });
     const raw = await remote.text();
     let result;
@@ -731,7 +733,16 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
     let transactionId = result.transactionId || result.transaction?._id || null;
     if (!transactionId) {
       try {
-        const ledger = await Transaction.create({
+        const existingLedger = await Transaction.findOne({
+          userId: targetUser._id,
+          type: amount > 0 ? 'admin_balance_add' : 'admin_balance_subtract',
+          'details.adminId': String(actor.id || ''),
+          'details.signedAmountUSDT': amount,
+          createdAt: { $gte: requestStartedAt }
+        }).sort({ createdAt: -1 }).lean();
+        if (existingLedger) transactionId = String(existingLedger._id);
+        if (!transactionId) {
+          const ledger = await Transaction.create({
           userId: targetUser._id,
           type: amount > 0 ? 'admin_balance_add' : 'admin_balance_subtract',
           amount: Number(Math.abs(amount).toFixed(2)),
@@ -743,6 +754,7 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
             adminId: String(actor.id || ''),
             adminUsername: String(actor.username || 'Admin'),
             source: 'vip-channel-admin-balance-proxy',
+            adjustmentId,
             signedAmountUSDT: amount,
             previousBalanceUSDT: Number(result.previousBalance ?? NaN),
             newBalanceUSDT: balance
@@ -750,7 +762,8 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
           reviewedAt: new Date(),
           createdAt: new Date()
         });
-        transactionId = String(ledger._id);
+          transactionId = String(ledger._id);
+        }
       } catch (ledgerError) {
         console.error('VIP Channel balance ledger write failed after confirmed balance update:', ledgerError.message);
       }
