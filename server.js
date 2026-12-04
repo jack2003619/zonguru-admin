@@ -142,6 +142,42 @@ const VipChannelMedia = mongoose.model('AdminVipChannelMedia', vipChannelMediaSc
 const AdminAccount = mongoose.model('AdminAccount', adminAccountSchema);
 const AdminInviteCode = mongoose.model('AdminInviteCode', adminInviteCodeSchema);
 
+const vipChannelAdminSchema = new mongoose.Schema({
+  username: { type: String, required: true, unique: true, index: true, trim: true },
+  passwordHash: { type: String, required: true, select: false },
+  active: { type: Boolean, default: true, index: true },
+  profitRate: { type: Number, default: 3, enum: [3, 6, 9, 12, 25] },
+  minActivationUSDT: { type: Number, default: 1, min: 0.01 },
+  maxActivationUSDT: { type: Number, default: 100000, min: 0.01 },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+}, { collection: 'vip_channel_admins', strict: false });
+const VipChannelAdmin = mongoose.model('AdminVipChannelAdmin', vipChannelAdminSchema);
+
+const vipChannelInviteCodeSchema = new mongoose.Schema({
+  code: { type: String, required: true, unique: true, index: true, trim: true, uppercase: true },
+  ownerVipAdminId: { type: String, required: true, index: true },
+  ownerVipAdminUsername: { type: String, default: '' },
+  active: { type: Boolean, default: true, index: true },
+  useCount: { type: Number, default: 0, min: 0 },
+  createdAt: { type: Date, default: Date.now },
+  revokedAt: { type: Date, default: null }
+}, { collection: 'vip_channel_invite_codes', strict: false });
+const VipChannelInviteCode = mongoose.model('AdminVipChannelInviteCode', vipChannelInviteCodeSchema);
+
+const vipChannelActivationSchema = new mongoose.Schema({
+  userId: mongoose.Schema.Types.ObjectId,
+  orderNumber: String,
+  amountUSDT: Number,
+  profitUSDT: Number,
+  profitRate: Number,
+  status: String,
+  startedAt: Date,
+  completesAt: Date,
+  completedAt: Date
+}, { collection: 'vip_channel_activations', strict: false });
+const VipChannelActivation = mongoose.model('AdminVipChannelActivation', vipChannelActivationSchema);
+
 
 const taskProgressSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, unique: true },
@@ -225,6 +261,25 @@ function auth(req, res, next) {
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired admin token' });
   }
+}
+
+async function vipChannelAdminAuth(req, res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    if (!header.startsWith('Bearer ')) return res.status(401).json({ success: false, message: 'VIP Channel Admin login required' });
+    const payload = jwt.verify(header.slice(7), JWT_SECRET);
+    if (payload.role !== 'vip_channel_admin' || payload.adminType !== 'vip_channel_admin') throw new Error('Invalid VIP admin token');
+    const account = await VipChannelAdmin.findOne({ _id: payload.id, active: true }).select('+passwordHash').lean();
+    if (!account) return res.status(403).json({ success: false, message: 'VIP Channel Admin account is inactive' });
+    req.vipChannelAdmin = { id: String(account._id), username: account.username, profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT, maxActivationUSDT: account.maxActivationUSDT };
+    next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired VIP Channel Admin session' });
+  }
+}
+
+function makeVipChannelInviteCode() {
+  return 'VIP-' + crypto.randomBytes(6).toString('hex').toUpperCase();
 }
 
 async function audit(admin, action, details, extra = {}) {
@@ -375,6 +430,181 @@ app.get('/health', (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({ success: true, service: 'Zonguru Admin Server', status: 'online' });
+});
+
+app.post('/api/vip-channel-admin/login', async (req, res) => {
+  try {
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    if (!username || !password) return res.status(400).json({ success: false, message: 'Username and password are required' });
+    const account = await VipChannelAdmin.findOne({ username, active: true }).select('+passwordHash');
+    if (!account || !(await verifyPassword(password, account.passwordHash)))
+      return res.status(401).json({ success: false, message: 'Invalid VIP Channel Admin username or password' });
+    const token = jwt.sign({ id: String(account._id), username: account.username, role: 'vip_channel_admin', adminType: 'vip_channel_admin' }, JWT_SECRET, { expiresIn: '12h' });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, token, admin: { id: String(account._id), username: account.username, adminType: 'vip_channel_admin' } });
+  } catch (error) {
+    console.error('VIP Channel Admin login:', error.message);
+    return res.status(500).json({ success: false, message: 'VIP Channel Admin login failed' });
+  }
+});
+
+app.get('/api/vip-channel-admin/me', vipChannelAdminAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, admin: req.vipChannelAdmin });
+});
+
+app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
+      .select('username email phone currency balances balance totalProfit vipLevel createdAt')
+      .sort({ createdAt: -1 }).limit(1000).lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, users });
+  } catch (error) {
+    console.error('VIP Admin users:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load your VIP Channel users' });
+  }
+});
+
+app.get('/api/vip-channel-admin/activations', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }).select('_id username').lean();
+    const ids = users.map(user => user._id);
+    const activations = ids.length ? await VipChannelActivation.find({ userId: { $in: ids } }).sort({ startedAt: -1 }).limit(2000).lean() : [];
+    const names = new Map(users.map(user => [String(user._id), user.username]));
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, activations: activations.map(item => ({ ...item, username: names.get(String(item.userId)) || '' })) });
+  } catch (error) {
+    console.error('VIP Admin activations:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load VIP Channel activation records' });
+  }
+});
+
+app.post('/api/main-admin/vip-channel/admins', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    const profitRate = Number(req.body?.profitRate ?? 3);
+    const minActivationUSDT = Number(req.body?.minActivationUSDT ?? 1);
+    const maxActivationUSDT = Number(req.body?.maxActivationUSDT ?? 100000);
+    if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) return res.status(400).json({ success: false, message: 'Username must be 3–32 characters and use letters, numbers, dot, dash or underscore' });
+    if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: 'Password must be 8–128 characters' });
+    if (![3, 6, 9, 12, 25].includes(profitRate)) return res.status(400).json({ success: false, message: 'Invalid activation profit rate' });
+    if (!Number.isFinite(minActivationUSDT) || !Number.isFinite(maxActivationUSDT) || minActivationUSDT <= 0 || maxActivationUSDT < minActivationUSDT || maxActivationUSDT > 100000000)
+      return res.status(400).json({ success: false, message: 'Invalid activation amount limits' });
+    if (await VipChannelAdmin.exists({ username })) return res.status(409).json({ success: false, message: 'VIP Channel Admin username already exists' });
+    const account = await VipChannelAdmin.create({ username, passwordHash: await hashPassword(password), active: true, profitRate, minActivationUSDT, maxActivationUSDT });
+    let code = makeVipChannelInviteCode();
+    while (await VipChannelInviteCode.exists({ code })) code = makeVipChannelInviteCode();
+    const invite = await VipChannelInviteCode.create({ code, ownerVipAdminId: String(account._id), ownerVipAdminUsername: username, active: true });
+    await audit(req.admin, 'VIP_CHANNEL_ADMIN_CREATE', 'Created VIP Channel Admin ' + username);
+    res.status(201).json({ success: true, admin: { id: String(account._id), username, active: true, profitRate, minActivationUSDT, maxActivationUSDT, createdAt: account.createdAt }, inviteCode: invite.code });
+  } catch (error) {
+    console.error('Create VIP Channel Admin:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to create VIP Channel Admin' });
+  }
+});
+
+app.get('/api/main-admin/vip-channel/admins', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    const [admins, codes, counts] = await Promise.all([
+      VipChannelAdmin.find().select('username active profitRate minActivationUSDT maxActivationUSDT createdAt').sort({ createdAt: -1 }).lean(),
+      VipChannelInviteCode.find().sort({ createdAt: -1 }).lean(),
+      User.aggregate([{ $match: { role: 'user', vipChannelOwnerAdminId: { $ne: null } } }, { $group: { _id: '$vipChannelOwnerAdminId', count: { $sum: 1 } } }])
+    ]);
+    const codeMap = new Map(codes.map(code => [String(code.ownerVipAdminId), code]));
+    const countMap = new Map(counts.map(row => [String(row._id), row.count]));
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, admins: admins.map(item => ({ id: String(item._id), username: item.username, active: item.active !== false, profitRate: item.profitRate, minActivationUSDT: item.minActivationUSDT, maxActivationUSDT: item.maxActivationUSDT, userCount: countMap.get(String(item._id)) || 0, inviteCode: codeMap.get(String(item._id))?.code || '', inviteActive: codeMap.get(String(item._id))?.active === true, createdAt: item.createdAt })) });
+  } catch (error) {
+    console.error('List VIP Channel Admins:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load VIP Channel Admins' });
+  }
+});
+
+app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid VIP Channel Admin id' });
+    const account = await VipChannelAdmin.findById(req.params.id);
+    if (!account) return res.status(404).json({ success: false, message: 'VIP Channel Admin not found' });
+    if (typeof req.body?.active === 'boolean') account.active = req.body.active;
+    if (req.body?.password !== undefined) {
+      const password = String(req.body.password);
+      if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: 'Password must be 8–128 characters' });
+      account.passwordHash = await hashPassword(password);
+    }
+    if (req.body?.profitRate !== undefined) {
+      const rate = Number(req.body.profitRate);
+      if (![3, 6, 9, 12, 25].includes(rate)) return res.status(400).json({ success: false, message: 'Invalid activation profit rate' });
+      account.profitRate = rate;
+    }
+    if (req.body?.minActivationUSDT !== undefined) account.minActivationUSDT = Number(req.body.minActivationUSDT);
+    if (req.body?.maxActivationUSDT !== undefined) account.maxActivationUSDT = Number(req.body.maxActivationUSDT);
+    if (!Number.isFinite(account.minActivationUSDT) || !Number.isFinite(account.maxActivationUSDT) || account.minActivationUSDT <= 0 || account.maxActivationUSDT < account.minActivationUSDT || account.maxActivationUSDT > 100000000)
+      return res.status(400).json({ success: false, message: 'Invalid activation amount limits' });
+    account.updatedAt = new Date();
+    await account.save();
+    let inviteCode = '';
+    if (req.body?.rotateInviteCode === true) {
+      await VipChannelInviteCode.updateMany({ ownerVipAdminId: String(account._id), active: true }, { $set: { active: false, revokedAt: new Date() } });
+      inviteCode = makeVipChannelInviteCode();
+      while (await VipChannelInviteCode.exists({ code: inviteCode })) inviteCode = makeVipChannelInviteCode();
+      await VipChannelInviteCode.create({ code: inviteCode, ownerVipAdminId: String(account._id), ownerVipAdminUsername: account.username, active: true });
+    }
+    await audit(req.admin, 'VIP_CHANNEL_ADMIN_UPDATE', 'Updated VIP Channel Admin ' + account.username);
+    res.json({ success: true, admin: { id: String(account._id), username: account.username, active: account.active, profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT, maxActivationUSDT: account.maxActivationUSDT }, inviteCode });
+  } catch (error) {
+    console.error('Update VIP Channel Admin:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update VIP Channel Admin' });
+  }
+});
+
+app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, users });
+  } catch (error) {
+    console.error('Main Admin VIP Channel users:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load VIP Channel users' });
+  }
+});
+
+app.get('/api/main-admin/vip-channel/activations', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('_id username vipChannelOwnerAdminUsername').lean();
+    const ids = users.map(user => user._id);
+    const activations = ids.length ? await VipChannelActivation.find({ userId: { $in: ids } }).sort({ startedAt: -1 }).limit(5000).lean() : [];
+    const userMap = new Map(users.map(user => [String(user._id), user]));
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, activations: activations.map(item => ({ ...item, username: userMap.get(String(item.userId))?.username || '', vipAdmin: userMap.get(String(item.userId))?.vipChannelOwnerAdminUsername || '' })) });
+  } catch (error) {
+    console.error('Main Admin VIP Channel activations:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load VIP Channel activation records' });
+  }
+});
+
+app.patch('/api/main-admin/vip-channel/users/:id/assignment', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const targetAdminId = String(req.body?.vipAdminId || '');
+    const targetAdmin = await VipChannelAdmin.findOne({ _id: targetAdminId, active: true }).lean();
+    if (!targetAdmin) return res.status(400).json({ success: false, message: 'Select an active VIP Channel Admin' });
+    const user = await User.findOneAndUpdate({ _id: req.params.id, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }, { $set: { vipChannelOwnerAdminId: String(targetAdmin._id), vipChannelOwnerAdminUsername: targetAdmin.username } }, { new: true });
+    if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
+    await audit(req.admin, 'VIP_CHANNEL_USER_REASSIGN', 'Reassigned VIP Channel user ' + user.username + ' to ' + targetAdmin.username, { targetUserId: user._id });
+    res.json({ success: true, user: { id: String(user._id), username: user.username, vipAdmin: targetAdmin.username } });
+  } catch (error) {
+    console.error('Reassign VIP Channel user:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to reassign VIP Channel user' });
+  }
 });
 
 app.post('/api/admin/login', async (req, res) => {
