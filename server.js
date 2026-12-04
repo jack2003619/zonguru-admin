@@ -498,7 +498,7 @@ app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res
   }
 });
 
-app.get('/api/vip-channel-admin/users'app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
+app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
       .select('username email phone currency balances balance totalProfit vipLevel vipChannelSuspended createdAt')
