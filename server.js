@@ -2334,7 +2334,7 @@ async function vipChannelChatList(req, res, isMain) {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
     const users = await vipChannelListUsers(isMain, req);
     const ids = users.map(u => u._id);
-    const messages = ids.length ? await Message.find({ userId: { $in: ids }, subject: 'Customer Service' }).sort({ createdAt: -1 }).limit(20000).lean() : [];
+    const messages = ids.length ? await Message.find({ userId: { $in: ids }, $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }] }).sort({ createdAt: -1 }).limit(20000).lean() : [];
     const latest = new Map(), unread = new Map();
     for (const m of messages) {
       const id = String(m.userId);
@@ -2357,7 +2357,7 @@ async function vipChannelChatThread(req, res, userId, isMain) {
     const user = await vipChannelScopedUser(req, userId, isMain);
     if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
     await Message.updateMany({ userId: user._id, sender: 'user', read: false }, { $set: { read: true } });
-    const messages = await Message.find({ userId: user._id, subject: 'Customer Service' }).sort({ createdAt: 1 }).limit(2000).lean();
+    const messages = await Message.find({ userId: user._id, $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }] }).sort({ createdAt: 1 }).limit(2000).lean();
     return res.json({ success: true, user, messages });
   } catch (error) {
     console.error('VIP Channel chat thread:', error.message);
