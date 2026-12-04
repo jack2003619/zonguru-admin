@@ -27,6 +27,7 @@ jobs:
           NODE
       - name: Report dependency audit findings
         run: |
+          npm install --package-lock-only --ignore-scripts
           npm audit --json > audit.json || true
           node - <<'NODE'
           const report = require('./audit.json');
