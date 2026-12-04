@@ -134,6 +134,8 @@ const vipChannelMediaSchema = new mongoose.Schema({
   image: { type: String, required: true },
   sortOrder: { type: Number, default: 0, min: 0, max: 9999 },
   active: { type: Boolean, default: true, index: true },
+  ownerVipAdminId: { type: String, default: null, index: true },
+  ownerVipAdminUsername: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { collection: 'vip_channel_media', strict: false });
@@ -478,6 +480,91 @@ app.get('/api/vip-channel-admin/activations', vipChannelAdminAuth, async (req, r
   } catch (error) {
     console.error('VIP Admin activations:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel activation records' });
+  }
+});
+
+app.get('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const items = await VipChannelMedia.find({ ownerVipAdminId: req.vipChannelAdmin.id }).sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, items });
+  } catch (error) {
+    console.error('VIP Admin media list:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to load your VIP Channel content' });
+  }
+});
+
+app.post('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) => {
+  try {
+    const type = String(req.body?.type || '');
+    const title = String(req.body?.title || '').trim();
+    const caption = String(req.body?.caption || '').trim();
+    const image = String(req.body?.image || '').trim();
+    const sortOrder = Number(req.body?.sortOrder || 0);
+    if (!['banner', 'entry', 'gallery'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
+    if (title.length > 120 || caption.length > 240) return res.status(400).json({ success: false, message: 'Title or caption is too long' });
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024)
+      return res.status(400).json({ success: false, message: 'Upload a PNG, JPG, WEBP or GIF image up to 9 MB' });
+    if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
+    const item = await VipChannelMedia.create({ type, title, caption, image, sortOrder, active: true, ownerVipAdminId: req.vipChannelAdmin.id, ownerVipAdminUsername: req.vipChannelAdmin.username });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_CREATE', 'Added VIP Channel ' + type + ' content: ' + title);
+    res.status(201).json({ success: true, item });
+  } catch (error) {
+    console.error('VIP Admin media create:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to save VIP Channel content' });
+  }
+});
+
+app.put('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid content id' });
+    const update = {};
+    if (req.body?.type !== undefined) {
+      const type = String(req.body.type);
+      if (!['banner', 'entry', 'gallery'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
+      update.type = type;
+    }
+    if (req.body?.title !== undefined) {
+      update.title = String(req.body.title || '').trim();
+      if (update.title.length > 120) return res.status(400).json({ success: false, message: 'Title is too long' });
+    }
+    if (req.body?.caption !== undefined) {
+      update.caption = String(req.body.caption || '').trim();
+      if (update.caption.length > 240) return res.status(400).json({ success: false, message: 'Caption is too long' });
+    }
+    if (req.body?.image !== undefined) {
+      const image = String(req.body.image || '').trim();
+      if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024)
+        return res.status(400).json({ success: false, message: 'Upload a PNG, JPG, WEBP or GIF image up to 9 MB' });
+      update.image = image;
+    }
+    if (req.body?.sortOrder !== undefined) {
+      const sortOrder = Number(req.body.sortOrder);
+      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
+      update.sortOrder = sortOrder;
+    }
+    if (req.body?.active !== undefined) update.active = req.body.active === true || String(req.body.active).toLowerCase() === 'true';
+    update.updatedAt = new Date();
+    const item = await VipChannelMedia.findOneAndUpdate({ _id: req.params.id, ownerVipAdminId: req.vipChannelAdmin.id }, { $set: update }, { new: true, runValidators: true });
+    if (!item) return res.status(404).json({ success: false, message: 'VIP Channel content not found in your account' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_UPDATE', 'Updated VIP Channel content: ' + (item.title || String(item._id)));
+    res.json({ success: true, item });
+  } catch (error) {
+    console.error('VIP Admin media update:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update VIP Channel content' });
+  }
+});
+
+app.delete('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid content id' });
+    const item = await VipChannelMedia.findOneAndDelete({ _id: req.params.id, ownerVipAdminId: req.vipChannelAdmin.id });
+    if (!item) return res.status(404).json({ success: false, message: 'VIP Channel content not found in your account' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_DELETE', 'Deleted VIP Channel content: ' + (item.title || String(item._id)));
+    res.json({ success: true, deleted: true });
+  } catch (error) {
+    console.error('VIP Admin media delete:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to delete VIP Channel content' });
   }
 });
 
