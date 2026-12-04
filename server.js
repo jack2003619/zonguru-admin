@@ -2373,7 +2373,7 @@ async function vipChannelChatReply(req, res, userId, isMain) {
     const image = String(req.body?.image || '').trim();
     if (!text && !image) return res.status(400).json({ success: false, message: 'Message or image is required' });
     if (text.length > 2000) return res.status(400).json({ success: false, message: 'Message is too long' });
-    if (image && (!/^data:image\\/(jpeg|jpg|png|webp);base64,/i.test(image) || image.length > 1600000))
+    if (image && (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image) || image.length > 1600000))
       return res.status(400).json({ success: false, message: 'Invalid or oversized image' });
     const message = await Message.create({
       userId: user._id, subject: 'Customer Service', sender: 'admin',
