@@ -504,7 +504,7 @@ app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-      .select('username email phone currency balances balance totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
+       .select('username email phone currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
@@ -879,6 +879,30 @@ app.post('/api/vip-channel-admin/users/:id/credit-points', vipChannelAdminAuth, 
   } catch (error) {
     console.error('VIP Admin credit points adjustment:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user credit points' });
+  }
+});
+
+app.post('/api/vip-channel-admin/users/:id/frozen-amount', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const frozenAmount = Number(req.body?.frozenAmount);
+    if (!Number.isFinite(frozenAmount) || frozenAmount < 0 || frozenAmount > 1000000000)
+      return res.status(400).json({ success: false, message: 'Frozen amount must be between 0 and 1,000,000,000 USDT' });
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id },
+      { $set: { frozenAmount: Number(frozenAmount.toFixed(2)) } },
+      { new: true, runValidators: true }
+    ).select('_id username frozenAmount');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username },
+      'VIP_CHANNEL_FROZEN_AMOUNT_UPDATE',
+      'Updated frozen amount for VIP user ' + user.username + ' to ' + Number(user.frozenAmount || 0).toFixed(2) + ' USDT',
+      { targetUserId: user._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, username: user.username, frozenAmount: Number(user.frozenAmount || 0) });
+  } catch (error) {
+    console.error('VIP Admin frozen amount update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update VIP Channel user frozen amount' });
   }
 });
 
