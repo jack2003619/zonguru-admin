@@ -155,9 +155,18 @@ async function vipStandaloneLogin(){
   finally{clearTimeout(timer)}
   const data=await response.json().catch(()=>({success:false,message:'VIP API returned an invalid response'}));
   if(!response.ok||!data.success)throw new Error(data.message||'Login failed ('+response.status+')');
-  sessionStorage.setItem('vipChannelAdminSession',JSON.stringify({token:data.token,role:'vip',admin:data.admin}));
-  show('Login successful. Loading VIP Admin…');
-  location.reload();
+  session={token:data.token,role:'vip',admin:data.admin};
+  sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));
+  show('Login successful. Opening VIP Admin…');
+  document.getElementById('loginPanel').classList.add('hidden');
+  document.getElementById('appPanel').classList.remove('hidden');
+  document.getElementById('logout').classList.remove('hidden');
+  document.getElementById('operations').classList.add('hidden');
+  document.getElementById('who').textContent='VIP ADMIN · '+(data.admin?.username||'');
+  document.getElementById('brandingPanel').classList.add('hidden');
+  document.getElementById('vipNav').classList.remove('hidden');
+  showVipPage('dashboard');
+  await loadVip();
  }catch(error){
   show(error.name==='AbortError'?'VIP API connection timed out.':error.message==='Failed to fetch'?'Cannot reach VIP Admin API. Please check the connection.':error.message,true);
  }finally{if(button){button.disabled=false;button.textContent='Sign in'}}
