@@ -165,7 +165,7 @@ async function loadVip(){stopVipChatPolling();$('mainChat').classList.add('hidde
 let vipSettingsUser=null;
 function showVipPage(page){
  if(session?.role==='main')return;
- const pages={dashboard:['vipDashboard'],users:['vipUsers'],transactions:['vipTransactions'],activations:['vipActivations'],content:['vipMedia'],chat:['mainChat']};
+ const pages={dashboard:['vipDashboard'],users:['vipUsers'],transactions:['vipTransactions'],activations:['vipActivations'],content:['vipMedia'],chat:['mainChat'],settings:['vipInvitePanel']};
  ['vipDashboard','vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipMedia','mainChat'].forEach(id=>$(id).classList.add('hidden'));
  (pages[page]||pages.dashboard).forEach(id=>$(id).classList.remove('hidden'));
  document.querySelectorAll('[data-vip-page]').forEach(b=>b.classList.toggle('active',b.dataset.vipPage===page));
