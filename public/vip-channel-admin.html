@@ -18,51 +18,7 @@ button{border:1px solid #39465b;border-radius:9px;padding:10px 14px;background:#
 .notice{padding:11px 13px;border-radius:9px;margin:12px 0;background:#332a17;color:#f4d994}.notice.ok{background:#163528;color:#9fe0bd}.notice.bad{background:#421f26;color:#ffbdc4}
 .loginbox{max-width:460px;margin:8vh auto}.right{display:flex;align-items:center;gap:8px}.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{padding:14px;border-radius:10px;background:#0c121c;border:1px solid var(--line)}.stat b{display:block;font-size:22px;color:var(--gold);margin-top:5px}
 @media(max-width:650px){.grid,.statgrid{grid-template-columns:1fr}header{padding:14px}main{margin:14px auto}.panel{padding:15px}}
-.vip-chat-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:12px;margin-top:12px}.vip-chat-users{border:1px solid #e5def1;border-radius:12px;padding:8px;max-height:560px;overflow:auto}.vip-chat-user{display:block;width:100%;text-align:left;background:#faf8ff;margin-bottom:6px;padding:11px}.vip-chat-user.active{background:#e5dcff}.vip-chat-user small{display:block;color:#777;margin-top:4px;overflow-wrap:anywhere}.vip-chat-conversation{min-width:0}.vip-chat-head{padding:10px 12px;background:#f5f2fb;border-radius:10px;font-weight:700;margin-bottom:8px}.vip-chat-body{height:390px;overflow:auto;background:#faf9fd;border-radius:12px;padding:12px}.vip-chat-body .msg img{display:block;max-width:min(240px,100%);max-height:240px;object-fit:contain;border-radius:8px;margin-bottom:6px}.vip-chat-compose{display:flex;gap:8px;margin-top:8px}.vip-chat-compose textarea{flex:1;min-width:0;min-height:54px;resize:vertical}.vip-chat-compose button{align-self:stretch}.vip-chat-empty{padding:20px;text-align:center;color:#777}@media(max-width:700px){.vip-chat-layout{grid-template-columns:1fr}.vip-chat-users{max-height:220px}.vip-chat-body{height:330px}.vip-chat-compose{align-items:stretch}}
-/* Compact responsive VIP navigation: keep the VIP menu as usable tabs on phones */
-#vipNav{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:12px}
-#vipNav button{width:auto;min-width:112px;flex:1 1 auto;text-align:center;padding:12px 14px}
-@media(max-width:850px){#vipNav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}#vipNav button{flex:0 0 auto;min-width:122px;white-space:nowrap}}
-/* Zonguru-style VIP admin UI only */
-:root{--vip-ink:#171b3a;--vip-muted:#77809f;--vip-line:#edf0fa}
-body{background:linear-gradient(135deg,#f1f2ff,#f9faff 58%,#eff1ff);color:var(--vip-ink);font-family:Inter,"Segoe UI",Arial,sans-serif}
-body>header{height:78px;padding:0 26px;background:#fff;border:1px solid var(--vip-line);border-radius:18px 18px 0 0;border-bottom:0;box-shadow:0 8px 26px #27336a0b}
-.brand{color:#20244a;font-size:20px;letter-spacing:.5px}.brand small{color:#8188a7}
-main{max-width:none;margin:0;padding:22px 26px 40px}
-.panel{background:#fff;border:1px solid var(--vip-line);border-radius:18px;padding:19px;margin-bottom:16px;box-shadow:0 8px 26px #26356b0b;color:var(--vip-ink)}
-h1,h2{color:#171b3a}h2{font-size:19px}.muted{color:var(--vip-muted)}
-.field label{color:#5f6685;font-weight:650}.field input,.field select{background:#fafbff;border:1px solid #e2e6f4;color:#202443;border-radius:10px}
-button{border:0;border-radius:10px;background:#edf0ff;color:#3449a3;padding:10px 13px;font-weight:650}
-button.primary{background:linear-gradient(105deg,#7026ed,#3159e8);color:#fff}
-button.danger{background:#ffe8ed;border-color:#ffd9e0;color:#c51e4b}
-button.ghost{background:#f3f4ff;color:#3449a3}
-.tablewrap{border:1px solid var(--vip-line);border-radius:14px;background:#fff}
-th{background:#f6f7fc;color:#555d7d;font-size:12px}th,td{padding:12px;border-bottom:1px solid #f0f1f8;font-size:12px;color:#252947}
-.statgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.stat{background:#fff;border:1px solid #e9edfa;border-radius:15px;color:#77809f;box-shadow:0 5px 18px #29366b0b}.stat b{font-size:26px;color:#171b3a}
-.pill{background:#e9edff;color:#4355a8}.pill.off{background:#ffe8ed;color:#c51e4b}
-.notice{background:#fff6dc;color:#80601b;border:1px solid #f5e8bf}.notice.ok{background:#e6f8ee;color:#087d4c}.notice.bad{background:#fff0f1;color:#bd2946}
-.vip-admin-shell{display:grid;grid-template-columns:226px minmax(0,1fr);gap:17px;align-items:start}
-.vip-sidebar{position:sticky;top:14px;min-height:calc(100vh - 115px);padding:15px 11px;border-radius:18px;background:linear-gradient(165deg,#10152c,#0c1022 76%,#1b1242);box-shadow:0 10px 28px #1a1c3c22}
-.vip-side-brand{display:flex;align-items:center;gap:10px;padding:8px 10px 20px;color:#fff;font-size:19px;font-weight:800}
-.vip-side-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#5425ee,#db19c9);color:#fff;font-size:22px}
-.vip-nav{display:grid;gap:7px}.vip-nav button{width:100%;min-height:44px;text-align:left;padding:10px 10px 10px 42px;position:relative;background:transparent;color:#bbc2dc;border-radius:12px;font-size:13px}
-.vip-nav button:before{position:absolute;left:14px;top:10px;font-size:17px;content:"◈"}
-.vip-nav button:nth-child(2):before{content:"♙"}.vip-nav button:nth-child(3):before{content:"⇄"}.vip-nav button:nth-child(4):before{content:"▤"}.vip-nav button:nth-child(5):before{content:"▧"}.vip-nav button:nth-child(6):before{content:"✉"}
-.vip-nav button.active,.vip-nav button:hover{background:linear-gradient(110deg,#7424f4,#3157df);color:#fff}
-.vip-workspace{min-width:0}.vip-page-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 15px}.vip-page-title h1{margin:0}
-.vip-dashboard-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;margin-bottom:15px}
-.vip-dash-card{min-height:130px;padding:18px;border:1px solid #edf0fc;border-radius:16px;background:#fff;box-shadow:0 8px 24px #26356b0b}
-.vip-dash-card.primary-card{background:linear-gradient(135deg,#5e76ff,#5725ef);color:#fff;border:0}
-.vip-dash-card span{font-size:13px;color:#7b829e}.vip-dash-card.primary-card span{color:#eceaff}
-.vip-dash-card strong{display:block;margin-top:12px;font-size:28px;color:#171b3a}.vip-dash-card.primary-card strong{color:#fff}
-.vip-user-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:190px}.vip-user-actions button{padding:7px 9px;min-height:34px;font-size:11px}
-.vip-settings-backdrop{position:fixed;inset:0;z-index:50;background:#10152c88;display:none;align-items:center;justify-content:center;padding:16px}
-.vip-settings-backdrop.open{display:flex}.vip-settings-dialog{width:min(560px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:19px;padding:21px;box-shadow:0 24px 70px #10152c55}
-.vip-settings-dialog h2{margin-bottom:5px}.vip-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vip-settings-dialog .field input{width:100%}
-.vip-chat-layout{grid-template-columns:minmax(210px,270px) minmax(0,1fr)}.vip-chat-users{border:1px solid #e5e9f6;background:#fafbff}.vip-chat-user{background:#f5f6ff;color:#252947}.vip-chat-user.active{background:#e5dcff}.vip-chat-head{background:#f3f4ff;color:#252947}.vip-chat-body{background:#fafbff}
-@media(max-width:850px){main{padding:14px}.vip-admin-shell{grid-template-columns:1fr}.vip-sidebar{position:relative;top:0;min-height:0;padding:10px}.vip-side-brand{padding:4px 8px 10px}.vip-nav{display:flex;overflow-x:auto}.vip-nav button{min-width:125px}.vip-dashboard-grid{grid-template-columns:1fr 1fr}.vip-dash-card:first-child{grid-column:1/-1}}
-@media(max-width:600px){body>header{height:66px;padding:0 12px}main{padding:9px}.panel{padding:13px}.vip-dashboard-grid{gap:8px}.vip-dash-card{padding:12px;min-height:115px}.vip-dash-card strong{font-size:22px}.vip-settings-grid{grid-template-columns:1fr}.statgrid{grid-template-columns:1fr}}
-</style>
+.vip-chat-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:12px;margin-top:12px}.vip-chat-users{border:1px solid #e5def1;border-radius:12px;padding:8px;max-height:560px;overflow:auto}.vip-chat-user{display:block;width:100%;text-align:left;background:#faf8ff;margin-bottom:6px;padding:11px}.vip-chat-user.active{background:#e5dcff}.vip-chat-user small{display:block;color:#777;margin-top:4px;overflow-wrap:anywhere}.vip-chat-conversation{min-width:0}.vip-chat-head{padding:10px 12px;background:#f5f2fb;border-radius:10px;font-weight:700;margin-bottom:8px}.vip-chat-body{height:390px;overflow:auto;background:#faf9fd;border-radius:12px;padding:12px}.vip-chat-body .msg img{display:block;max-width:min(240px,100%);max-height:240px;object-fit:contain;border-radius:8px;margin-bottom:6px}.vip-chat-compose{display:flex;gap:8px;margin-top:8px}.vip-chat-compose textarea{flex:1;min-width:0;min-height:54px;resize:vertical}.vip-chat-compose button{align-self:stretch}.vip-chat-empty{padding:20px;text-align:center;color:#777}@media(max-width:700px){.vip-chat-layout{grid-template-columns:1fr}.vip-chat-users{max-height:220px}.vip-chat-body{height:330px}.vip-chat-compose{align-items:stretch}}</style>
 </head>
 <body>
 <header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
@@ -72,28 +28,10 @@ th{background:#f6f7fc;color:#555d7d;font-size:12px}th,td{padding:12px;border-bot
 <div class="notice" style="display:block">VIP CHANNEL ADMIN · Dedicated administrator access</div>
 <div class="field" style="margin-top:12px"><label>Username</label><input id="loginUser" autocomplete="username"></div>
 <div class="field" style="margin-top:12px"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
-<div class="actions"><button id="vipLoginButton" class="primary" type="button" onclick="vipStandaloneLogin()">Sign in</button></div><div id="loginMsg" class="notice" role="status" aria-live="polite" style="display:none"></div>
+<div class="actions"><button class="primary" onclick="login()">Sign in</button></div><div id="loginMsg" class="notice hidden"></div>
 </section>
 <section id="appPanel" class="hidden">
 <div class="panel"><div class="statgrid" id="stats"></div></div>
-<nav id="vipNav" class="vip-nav panel hidden" aria-label="VIP Admin navigation" style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
-<button type="button" data-vip-page="dashboard" onclick="showVipPage('dashboard')">Dashboard</button>
-<button type="button" data-vip-page="users" onclick="showVipPage('users')">Users</button>
-<button type="button" data-vip-page="transactions" onclick="showVipPage('transactions')">Transactions</button>
-<button type="button" data-vip-page="activations" onclick="showVipPage('activations')">Activations</button>
-<button type="button" data-vip-page="content" onclick="showVipPage('content')">Content</button>
-<button type="button" data-vip-page="chat" onclick="showVipPage('chat')">Customer Service</button>
-<button type="button" data-vip-page="settings" onclick="showVipPage('settings')">Settings</button>
-</nav>
-<section id="vipDashboard" class="panel hidden">
-<h2>VIP Channel Dashboard</h2>
-<div class="vip-dashboard-grid">
-<div class="vip-dash-card primary-card"><span>Account status</span><strong id="vipDashStatus">Loading…</strong></div>
-<div class="vip-dash-card"><span>Assigned users</span><strong id="vipDashUsers">—</strong></div>
-<div class="vip-dash-card"><span>Activation records</span><strong id="vipDashActivations">—</strong></div>
-</div>
-<p class="muted">Use the navigation above to manage your VIP Channel account.</p>
-</section>
 <section id="brandingPanel" class="panel hidden"><h2>Platform Name &amp; Logo</h2><p class="muted">Change the name and logo displayed on the Sweet login, registration and platform pages.</p><div class="grid"><div class="field"><label>Platform name (2–40 characters)</label><input id="platformBrandName" maxlength="40" value="Sweet"></div><div class="field"><label>Logo image (PNG/JPG/WEBP/GIF, max 2 MB)</label><input id="platformBrandFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div></div><div id="platformBrandPreview" style="margin-top:14px;width:min(100%,280px);height:100px;border-radius:12px;background:#5b0018;display:flex;align-items:center;justify-content:center;color:#fff8ef;font:bold 38px Georgia,serif;overflow:hidden">Sweet</div><div class="actions"><button class="primary" type="button" onclick="saveBranding()">Save Platform Branding</button><button type="button" onclick="loadBranding()">Reload</button></div><div id="platformBrandMsg" class="notice hidden"></div></section>
 <div class="tabs" id="mainTabs"><button class="active" data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions</button><button data-tab="chat" onclick="showTab('chat')">Customer Service</button></div>
 <section id="mainAdmins" class="panel hidden">
@@ -146,40 +84,6 @@ th{background:#f6f7fc;color:#555d7d;font-size:12px}th,td{padding:12px;border-bot
 </section>
 </main>
 <script>
-async function vipStandaloneLogin(){
- const button=document.getElementById('vipLoginButton');
- const message=document.getElementById('loginMsg');
- const show=(text,bad=false)=>{if(message){message.style.display='block';message.className='notice'+(bad?' bad':'');message.textContent=text}};
- if(button){button.disabled=true;button.textContent='Signing in…'}
- show('Connecting to VIP Admin server…');
- try{
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),15000);
-  let response;
-  try{response=await fetch('https://zonguru-vip-staging-admin-api.onrender.com/api/vip-channel-admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('loginUser').value.trim(),password:document.getElementById('loginPass').value}),signal:controller.signal,cache:'no-store'})}
-  finally{clearTimeout(timer)}
-  const data=await response.json().catch(()=>({success:false,message:'VIP API returned an invalid response'}));
-  if(!response.ok||!data.success)throw new Error(data.message||'Login failed ('+response.status+')');
-  session={token:data.token,role:'vip',admin:data.admin};
-  sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));
-  show('Login successful. Opening VIP Admin…');
-  document.getElementById('loginPanel').classList.add('hidden');
-  document.getElementById('appPanel').classList.remove('hidden');
-  document.getElementById('logout').classList.remove('hidden');
-  document.getElementById('operations').classList.add('hidden');
-  document.getElementById('who').textContent='VIP ADMIN · '+(data.admin?.username||'');
-  document.getElementById('brandingPanel').classList.add('hidden');
-  document.getElementById('vipNav').classList.remove('hidden');
-  document.getElementById('mainTabs').classList.add('hidden');
-  document.getElementById('stats').parentElement.classList.add('hidden');
-  showVipPage('dashboard');
-  await loadVip();
- }catch(error){
-  show(error.name==='AbortError'?'VIP API connection timed out.':error.message==='Failed to fetch'?'Cannot reach VIP Admin API. Please check the connection.':error.message,true);
- }finally{if(button){button.disabled=false;button.textContent='Sign in'}}
-}
-</script>
-<script>
 const API='https://zonguru-vip-staging-admin-api.onrender.com';
 let session=null,admins=[];
 const $=id=>document.getElementById(id);
@@ -194,9 +98,9 @@ $('platformBrandFile')?.addEventListener('change',async()=>{const file=$('platfo
 async function request(path,opts={}){opts.headers={...(opts.headers||{}),'Content-Type':'application/json'};if(session?.token)opts.headers.Authorization='Bearer '+session.token;const r=await fetch(API+path,opts);const d=await r.json().catch(()=>({success:false,message:'Server returned invalid JSON'}));if(!r.ok||d.success===false)throw new Error(d.message||'Request failed ('+r.status+')');return d}
 function notice(id,msg,kind=''){const e=$(id);e.textContent=msg;e.className='notice'+(kind?' '+kind:'');e.classList.remove('hidden')}
 function hide(id){$(id).classList.add('hidden')}
-async function login(){const button=$('vipLoginButton');const message=$('loginMsg');if(button){button.disabled=true;button.textContent='Signing in…'}if(message){message.style.display='block';message.className='notice';message.textContent='Connecting to VIP Admin server…'}try{const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);let response;try{response=await fetch(API+'/api/vip-channel-admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value}),signal:controller.signal,cache:'no-store'})}finally{clearTimeout(timeout)}const result=await response.json().catch(()=>({success:false,message:'Server returned an unreadable response'}));if(!response.ok||!result.success)throw new Error(result.message||'VIP Admin login failed ('+response.status+')');session={token:result.token,role:'vip',admin:result.admin};sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));showApp()}catch(e){const msg=e.name==='AbortError'?'Connection timed out. Please try again.':(e.message==='Failed to fetch'?'Cannot reach VIP Admin API. Check the connection and try again.':e.message);if(message){message.style.display='block';message.className='notice bad';message.textContent=msg}}finally{if(button){button.disabled=false;button.textContent='Sign in'}}}
+async function login(){try{const d=await fetch(API+'/api/vip-channel-admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw new Error(j.message||'VIP Admin login failed');return j});session={token:d.token,role:'vip',admin:d.admin};sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));showApp()}catch(e){notice('loginMsg',e.message,'bad')}}
 function logout(){session=null;sessionStorage.removeItem('vipChannelAdminSession');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
-function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.toggle('hidden',session.role!=='main');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('vipNav').classList.toggle('hidden',session.role!=='vip');if(session.role==='main'){ $('mainTabs').classList.remove('hidden');$('stats').parentElement.classList.remove('hidden');loadBranding();loadMain()}else{$('mainTabs').classList.add('hidden');$('stats').parentElement.classList.add('hidden');$('mainAdmins').classList.add('hidden');$('mainUsers').classList.add('hidden');$('mainActivations').classList.add('hidden');$('mainTransactions').classList.add('hidden');$('adminTablePanel').classList.add('hidden');showVipPage('dashboard');loadVip()}}
+function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('brandingPanel').classList.toggle('hidden',session.role!=='main');if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){['admins','users','activations','transactions','chat'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});['mainAdmins','mainUsers','mainActivations','mainTransactions','mainChat'].forEach(x=>$(x).classList.add('hidden'));$('vipChatBack').classList.add('hidden');if(tab==='admins'){$('mainAdmins').classList.remove('hidden');$('adminTablePanel').classList.remove('hidden')}else{$('adminTablePanel').classList.add('hidden');if(tab==='users')$('mainUsers').classList.remove('hidden');if(tab==='activations')$('mainActivations').classList.remove('hidden');if(tab==='transactions'){$('mainTransactions').classList.remove('hidden');loadTransactions()}if(tab==='chat'){$('mainChat').classList.remove('hidden');loadVipChatUsers()}}if(tab!=='chat')stopVipChatPolling()}
 async function loadMain(){ stopVipChatPolling();$('mainTabs').classList.remove('hidden');$('vipInvitePanel').classList.add('hidden');$('vipUsers').classList.add('hidden');$('vipActivations').classList.add('hidden');$('vipTransactions').classList.add('hidden');$('vipMedia').classList.add('hidden');$('mainChat').classList.add('hidden');$('mainAdmins').classList.remove('hidden');$('adminTablePanel').classList.remove('hidden');showTab('admins');try{const [a,u,x]=await Promise.all([request('/api/main-admin/vip-channel/admins'),request('/api/main-admin/vip-channel/users'),request('/api/main-admin/vip-channel/activations')]);admins=a.admins||[];renderAdmins();renderMainUsers(u.users||[]);renderMainActivations(x.activations||[]);$('stats').innerHTML='<div class="stat">VIP Admins<b>'+admins.length+'</b></div><div class="stat">VIP Users<b>'+(u.users||[]).length+'</b></div><div class="stat">Activation Records<b>'+(x.activations||[]).length+'</b></div>'}catch(e){notice('globalMsg',e.message,'bad')}}
 async function createVipAdmin(){try{const body={username:$('newUsername').value.trim(),password:$('newPassword').value,profitRate:Number($('newRate').value),minActivationUSDT:Number($('newMin').value),maxActivationUSDT:Number($('newMax').value)};const d=await request('/api/main-admin/vip-channel/admins',{method:'POST',body:JSON.stringify(body)});notice('createMsg','Created '+d.admin.username+' · Invite code: '+d.inviteCode,'ok');$('newPassword').value='';await loadMain()}catch(e){notice('createMsg',e.message,'bad')}}
@@ -216,72 +120,7 @@ async function reassign(id){try{await request('/api/main-admin/vip-channel/users
 async function setMainUserSuspended(id,suspended){if(!confirm((suspended?'Suspend':'Restore')+' this user VIP Channel access?'))return;try{await request('/api/main-admin/vip-channel/users/'+id+'/status',{method:'PATCH',body:JSON.stringify({suspended})});await loadMain()}catch(e){notice('globalMsg',e.message,'bad')}}
 async function setVipUserSuspended(id,suspended){if(!confirm((suspended?'Suspend':'Restore')+' this user VIP Channel access?'))return;try{await request('/api/vip-channel-admin/users/'+id+'/status',{method:'PATCH',body:JSON.stringify({suspended})});await loadVip()}catch(e){notice('globalMsg',e.message,'bad')}}
 function renderMainActivations(items){$('mainActivationRows').innerHTML=items.map(x=>'<tr><td>'+esc(x.orderNumber||'—')+'</td><td>'+esc(x.username||'—')+'</td><td>'+esc(x.vipAdmin||'—')+'</td><td>'+Number(x.amountUSDT||0).toFixed(2)+' USDT</td><td>'+Number(x.profitUSDT||0).toFixed(2)+' USDT ('+Number(x.profitRate||0)+'%)</td><td>'+esc(x.status||'—')+'</td><td>'+fmtDate(x.startedAt)+'</td></tr>').join('')||'<tr><td colspan="7">No activation records.</td></tr>'}
-async function loadVip(){
- stopVipChatPolling();
- $('mainTabs').classList.add('hidden');
- $('mainAdmins').classList.add('hidden');$('adminTablePanel').classList.add('hidden');
- $('mainUsers').classList.add('hidden');$('mainActivations').classList.add('hidden');$('mainTransactions').classList.add('hidden');$('mainChat').classList.add('hidden');
- $('stats').parentElement.classList.add('hidden');
- $('vipNav').classList.remove('hidden');
- $('vipDashboard').classList.remove('hidden');
- const jobs=[
-  ['profile',()=>request('/api/vip-channel-admin/me')],
-  ['users',()=>request('/api/vip-channel-admin/users')],
-  ['activations',()=>request('/api/vip-channel-admin/activations')],
-  ['media',()=>request('/api/vip-channel-admin/media')]
- ];
- const results=await Promise.allSettled(jobs.map(([,run])=>run()));
- const data={};const errors=[];
- results.forEach((result,index)=>{const key=jobs[index][0];if(result.status==='fulfilled')data[key]=result.value;else{data[key]=key==='users'?{users:[]}:key==='activations'?{activations:[]}:key==='media'?{items:[]} : {};errors.push(key+': '+(result.reason?.message||'Unable to load'))}});
- const me=data.profile||{},users=data.users?.users||[],activations=data.activations?.activations||[],media=data.media?.items||[];
- $('vipDashUsers').textContent=errors.includes('users: '+(errors[0]||''))?'Unavailable':users.length;
- $('vipDashActivations').textContent=activations.length;
- $('vipDashStatus').textContent=errors.includes('profile: '+(errors[0]||''))?'Check connection':'Active';
- $('vipInviteCode').textContent=me.inviteCode||'No active invite code';
- $('vipSupportTelegram').value=me.supportTelegramUrl||me.admin?.supportTelegramUrl||'';
- $('vipPolicy').textContent='Profit rate: '+Number(me.admin?.profitRate||3)+'% · Activation limits: '+Number(me.admin?.minActivationUSDT||1)+' – '+Number(me.admin?.maxActivationUSDT||100000)+' USDT';
- window.__vipUsersCache=users;
- $('vipUserRows').innerHTML=users.map(x=>'<tr><td><b>'+esc(x.username)+'</b></td><td>'+esc(x.email||'')+'<br>'+esc(x.phone||'')+'</td><td>'+fmtBalance(x)+'</td><td>'+Number(x.creditPoints||0).toLocaleString()+'</td><td>'+Number(x.totalProfit||0).toFixed(2)+'</td><td>'+Number(x.vipLevel||0)+'</td><td><span class="pill '+(x.vipChannelSuspended?'off':'')+'">'+(x.vipChannelSuspended?'Suspended':'Active')+'</span></td><td>'+fmtDate(x.createdAt)+'</td><td><div class="vip-user-actions"><button class="primary" onclick="openVipUserSettings(\\''+x._id+'\\')">Settings</button><button onclick="openVipUserChat(\\''+x._id+'\\')">Chat History</button><button class="'+(x.vipChannelSuspended?'secondary':'danger')+'" onclick="setVipUserSuspended(\\''+x._id+'\\','+(!x.vipChannelSuspended)+')">'+(x.vipChannelSuspended?'Restore':'Suspend')+'</button></div></td></tr>').join('')||'<tr><td colspan="9">'+(errors.some(e=>e.startsWith('users:'))?'Unable to load users. Check the API connection and try Refresh.':'No users assigned to your invite code yet.')+'</td></tr>';
- $('vipActivationRows').innerHTML=activations.map(x=>'<tr><td>'+esc(x.orderNumber||'—')+'</td><td>'+esc(x.username||'—')+'</td><td>'+Number(x.amountUSDT||0).toFixed(2)+' USDT</td><td>'+Number(x.profitUSDT||0).toFixed(2)+' USDT</td><td>'+esc(x.status||'—')+'</td><td>'+fmtDate(x.startedAt)+'</td></tr>').join('')||'<tr><td colspan="6">No activation records.</td></tr>';
- renderVipMedia(media);
- if(errors.length)notice('globalMsg','Some VIP data could not be loaded: '+errors.join(' · '),'bad');else hide('globalMsg');
- showVipPage('dashboard');
-}
-
-
-let vipSettingsUser=null;
-function showVipPage(page){
- if(session?.role==='main')return;
- const pages={dashboard:['vipDashboard'],users:['vipUsers'],transactions:['vipTransactions'],activations:['vipActivations'],content:['vipMedia'],chat:['mainChat'],settings:['vipInvitePanel']};
- ['vipDashboard','vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipMedia','mainChat'].forEach(id=>$(id).classList.add('hidden'));
- (pages[page]||pages.dashboard).forEach(id=>$(id).classList.remove('hidden'));
- document.querySelectorAll('[data-vip-page]').forEach(b=>b.classList.toggle('active',b.dataset.vipPage===page));
- if(page==='transactions')loadTransactions();
- if(page==='chat'){$('vipChatBack').classList.add('hidden');loadVipChatUsers()}
-}
-function openVipUserSettings(id){
- vipSettingsUser=(window.__vipUsersCache||[]).find(x=>String(x._id)===String(id))||null;
- if(!vipSettingsUser)return notice('globalMsg','User details are not loaded. Refresh and try again.','bad');
- $('vipSettingsUser').textContent=vipSettingsUser.username+' · '+(vipSettingsUser.email||vipSettingsUser.phone||'');
- $('vipSettingsBalance').value='';$('vipSettingsPoints').value='';
- $('vipSettingsSuspend').textContent=vipSettingsUser.vipChannelSuspended?'Restore VIP Access':'Suspend VIP Access';
- $('vipSettingsSuspend').className=vipSettingsUser.vipChannelSuspended?'primary':'danger';
- hide('vipSettingsMsg');$('vipSettingsBackdrop').classList.add('open');
-}
-function closeVipUserSettings(){$('vipSettingsBackdrop').classList.remove('open');vipSettingsUser=null}
-async function applyVipUserSetting(sign){
- if(!vipSettingsUser)return;const amount=Number($('vipSettingsBalance').value);
- if(!Number.isFinite(amount)||amount<=0)return notice('vipSettingsMsg','Enter a positive USDT amount.','bad');
- try{const d=await request('/api/vip-channel-admin/users/'+vipSettingsUser._id+'/balance',{method:'POST',body:JSON.stringify({amount:Number((amount*sign).toFixed(2))})});notice('vipSettingsMsg','Balance updated: '+Number(d.newBalance??d.balances?.USDT??d.user?.balances?.USDT??0).toFixed(2)+' USDT','ok');$('vipSettingsBalance').value='';await loadVip()}catch(e){notice('vipSettingsMsg',e.message,'bad')}
-}
-async function applyVipPointsSetting(sign){
- if(!vipSettingsUser)return;const amount=Number($('vipSettingsPoints').value);
- if(!Number.isSafeInteger(amount)||amount<=0)return notice('vipSettingsMsg','Enter a positive whole-number points amount.','bad');
- try{const d=await request('/api/vip-channel-admin/users/'+vipSettingsUser._id+'/credit-points',{method:'POST',body:JSON.stringify({amount:amount*sign})});notice('vipSettingsMsg','Credit points updated: '+Number(d.creditPoints||0).toLocaleString(),'ok');$('vipSettingsPoints').value='';await loadVip()}catch(e){notice('vipSettingsMsg',e.message,'bad')}
-}
-async function toggleVipUserFromSettings(){if(!vipSettingsUser)return;const id=vipSettingsUser._id,next=!vipSettingsUser.vipChannelSuspended;await setVipUserSuspended(id,next);closeVipUserSettings()}
-function openVipUserChat(id){const u=(window.__vipUsersCache||[]).find(x=>String(x._id)===String(id));if(!u)return;selectedVipChatUser=u;openVipChatPanel();openVipChatUser(id)}
-function openVipUserChatFromSettings(){if(!vipSettingsUser)return;const id=vipSettingsUser._id;closeVipUserSettings();openVipUserChat(id)}
+async function loadVip(){stopVipChatPolling();$('mainChat').classList.add('hidden');$('mainTabs').classList.add('hidden');$('mainAdmins').classList.add('hidden');$('adminTablePanel').classList.add('hidden');$('mainUsers').classList.add('hidden');$('mainActivations').classList.add('hidden');$('mainTransactions').classList.add('hidden');$('vipTransactions').classList.remove('hidden');$('vipInvitePanel').classList.remove('hidden');$('vipUsers').classList.remove('hidden');$('vipActivations').classList.remove('hidden');$('vipTransactions').classList.remove('hidden');$('vipMedia').classList.remove('hidden');try{const [me,u,a,m]=await Promise.all([request('/api/vip-channel-admin/me'),request('/api/vip-channel-admin/users'),request('/api/vip-channel-admin/activations'),request('/api/vip-channel-admin/media')]);$('vipInviteCode').textContent=me.inviteCode||'No active invite code';$('vipSupportTelegram').value=me.supportTelegramUrl||me.admin?.supportTelegramUrl||'';$('vipPolicy').textContent='Profit rate: '+Number(me.admin?.profitRate||3)+'% · Activation limits: '+Number(me.admin?.minActivationUSDT||1)+' – '+Number(me.admin?.maxActivationUSDT||100000)+' USDT';$('vipUserRows').innerHTML=(u.users||[]).map(x=>'<tr><td>'+esc(x.username)+'</td><td>'+esc(x.email||'')+'<br>'+esc(x.phone||'')+'</td><td>'+fmtBalance(x)+'</td><td><input id="vipbal_'+x._id+'" type="number" min="0.01" step="0.01" placeholder="USDT" style="width:88px"><div class="actions"><button onclick="adjustVipUserBalance(\''+x._id+'\',1)">+</button><button class="danger" onclick="adjustVipUserBalance(\''+x._id+'\',-1)">−</button></div></td><td><strong>'+Number(x.creditPoints||0).toLocaleString()+'</strong><br><input id="vipcp_'+x._id+'" type="number" min="1" step="1" placeholder="Points" style="width:88px"><div class="actions"><button onclick="adjustVipUserCreditPoints(\''+x._id+'\',1)">+</button><button class="danger" onclick="adjustVipUserCreditPoints(\''+x._id+'\',-1)">−</button></div></td><td>'+Number(x.totalProfit||0).toFixed(2)+'</td><td>'+Number(x.vipLevel||0)+'</td><td><span class="pill '+(x.vipChannelSuspended?'off':'')+'">'+(x.vipChannelSuspended?'Suspended':'Active')+'</span></td><td>'+fmtDate(x.createdAt)+'</td><td><button class="'+(x.vipChannelSuspended?'primary':'danger')+'" onclick="setVipUserSuspended(\''+x._id+'\','+(!x.vipChannelSuspended)+')">'+(x.vipChannelSuspended?'Restore':'Suspend')+'</button></td></tr>').join('')||'<tr><td colspan="9">No users assigned to your invite code yet.</td></tr>';$('vipActivationRows').innerHTML=(a.activations||[]).map(x=>'<tr><td>'+esc(x.orderNumber||'—')+'</td><td>'+esc(x.username||'—')+'</td><td>'+Number(x.amountUSDT||0).toFixed(2)+' USDT</td><td>'+Number(x.profitUSDT||0).toFixed(2)+' USDT</td><td>'+esc(x.status||'—')+'</td><td>'+fmtDate(x.startedAt)+'</td></tr>').join('')||'<tr><td colspan="6">No activation records.</td></tr>';renderVipMedia(m.items||[]);$('stats').innerHTML='<div class="stat">Assigned Users<b>'+(u.users||[]).length+'</b></div><div class="stat">Activation Records<b>'+(a.activations||[]).length+'</b></div><div class="stat">Your Account<b>Active</b></div>'}catch(e){notice('globalMsg',e.message,'bad')}}
 
 let vipChatUsers=[],selectedVipChatUser=null,vipChatPollTimer=null,vipChatBusy=false;
 function openVipChatPanel(){
