@@ -67,7 +67,7 @@ th{background:#f6f7fc;color:#555d7d;font-size:12px}th,td{padding:12px;border-bot
 <div class="notice" style="display:block">VIP CHANNEL ADMIN · Dedicated administrator access</div>
 <div class="field" style="margin-top:12px"><label>Username</label><input id="loginUser" autocomplete="username"></div>
 <div class="field" style="margin-top:12px"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
-<div class="actions"><button id="vipLoginButton" class="primary" type="button" onclick="login()">Sign in</button></div><div id="loginMsg" class="notice" role="status" aria-live="polite" style="display:none"></div>
+<div class="actions"><button id="vipLoginButton" class="primary" type="button" onclick="vipStandaloneLogin()">Sign in</button></div><div id="loginMsg" class="notice" role="status" aria-live="polite" style="display:none"></div>
 </section>
 <section id="appPanel" class="hidden">
 <div class="panel"><div class="statgrid" id="stats"></div></div>
@@ -122,6 +122,29 @@ th{background:#f6f7fc;color:#555d7d;font-size:12px}th,td{padding:12px;border-bot
 <div id="globalMsg" class="notice hidden"></div>
 </section>
 </main>
+<script>
+async function vipStandaloneLogin(){
+ const button=document.getElementById('vipLoginButton');
+ const message=document.getElementById('loginMsg');
+ const show=(text,bad=false)=>{if(message){message.style.display='block';message.className='notice'+(bad?' bad':'');message.textContent=text}};
+ if(button){button.disabled=true;button.textContent='Signing in…'}
+ show('Connecting to VIP Admin server…');
+ try{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  let response;
+  try{response=await fetch('https://zonguru-vip-staging-admin-api.onrender.com/api/vip-channel-admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('loginUser').value.trim(),password:document.getElementById('loginPass').value}),signal:controller.signal,cache:'no-store'})}
+  finally{clearTimeout(timer)}
+  const data=await response.json().catch(()=>({success:false,message:'VIP API returned an invalid response'}));
+  if(!response.ok||!data.success)throw new Error(data.message||'Login failed ('+response.status+')');
+  sessionStorage.setItem('vipChannelAdminSession',JSON.stringify({token:data.token,role:'vip',admin:data.admin}));
+  show('Login successful. Loading VIP Admin…');
+  location.reload();
+ }catch(error){
+  show(error.name==='AbortError'?'VIP API connection timed out.':error.message==='Failed to fetch'?'Cannot reach VIP Admin API. Please check the connection.':error.message,true);
+ }finally{if(button){button.disabled=false;button.textContent='Sign in'}}
+}
+</script>
 <script>
 const API='https://zonguru-vip-staging-admin-api.onrender.com';
 let session=null,admins=[];
