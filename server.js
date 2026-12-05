@@ -452,7 +452,7 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  res.json({ success: true, service: 'Zonguru Admin Server', status: 'online' });
+  res.json({ success: true, service: 'Sweet Admin Server', status: 'online' });
 });
 
 app.post('/api/vip-channel-admin/login', async (req, res) => {
@@ -1263,11 +1263,12 @@ app.put('/api/admin/telegram-support',auth,async(req,res)=>{
 });
 
 
-const DEFAULT_PLATFORM_BRANDING={name:'Zonguru',logoDataUrl:''};
+const DEFAULT_PLATFORM_BRANDING={name:'Sweet',logoDataUrl:''};
 const MAX_PLATFORM_LOGO_BYTES=2*1024*1024;
 function cleanPlatformBranding(value){
   const stored=value&&typeof value==='object'?value:{};
-  const name=String(stored.name||DEFAULT_PLATFORM_BRANDING.name).trim().slice(0,40)||DEFAULT_PLATFORM_BRANDING.name;
+  const rawName=String(stored.name||DEFAULT_PLATFORM_BRANDING.name).trim();
+  const name=(/^zonguru$/i.test(rawName)||/^vip channel$/i.test(rawName)?DEFAULT_PLATFORM_BRANDING.name:rawName).slice(0,40)||DEFAULT_PLATFORM_BRANDING.name;
   const logoDataUrl=typeof stored.logoDataUrl==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(stored.logoDataUrl)?stored.logoDataUrl:'';
   return {name,logoDataUrl};
 }
@@ -2579,7 +2580,7 @@ app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) =
 
 
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
-const server = app.listen(PORT, () => console.log(`Zonguru admin server running on port ${PORT}`));
+const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
 
 mongoose.connect(MONGO_URL)
   .then(() => {
