@@ -19,8 +19,8 @@ button{border:1px solid #39465b;border-radius:9px;padding:10px 14px;background:#
 .loginbox{max-width:460px;margin:8vh auto}.right{display:flex;align-items:center;gap:8px}.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{padding:14px;border-radius:10px;background:#0c121c;border:1px solid var(--line)}.stat b{display:block;font-size:22px;color:var(--gold);margin-top:5px}
 @media(max-width:650px){.grid,.statgrid{grid-template-columns:1fr}header{padding:14px}main{margin:14px auto}.panel{padding:15px}}
 .vip-chat-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:12px;margin-top:12px}.vip-chat-users{border:1px solid #e5def1;border-radius:12px;padding:8px;max-height:560px;overflow:auto}.vip-chat-user{display:block;width:100%;text-align:left;background:#faf8ff;margin-bottom:6px;padding:11px}.vip-chat-user.active{background:#e5dcff}.vip-chat-user small{display:block;color:#777;margin-top:4px;overflow-wrap:anywhere}.vip-chat-conversation{min-width:0}.vip-chat-head{padding:10px 12px;background:#f5f2fb;border-radius:10px;font-weight:700;margin-bottom:8px}.vip-chat-body{height:390px;overflow:auto;background:#faf9fd;border-radius:12px;padding:12px}.vip-chat-body .msg img{display:block;max-width:min(240px,100%);max-height:240px;object-fit:contain;border-radius:8px;margin-bottom:6px}.vip-chat-compose{display:flex;gap:8px;margin-top:8px}.vip-chat-compose textarea{flex:1;min-width:0;min-height:54px;resize:vertical}.vip-chat-compose button{align-self:stretch}.vip-chat-empty{padding:20px;text-align:center;color:#777}@media(max-width:700px){.vip-chat-layout{grid-template-columns:1fr}.vip-chat-users{max-height:220px}.vip-chat-body{height:330px}.vip-chat-compose{align-items:stretch}}</style>
-</head>
-<body>
+<link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
+<body class="sweet-premium-admin">
 <header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
 <main>
 <section id="loginPanel" class="panel loginbox">
@@ -323,4 +323,4 @@ $('vipChatSearch').addEventListener('input',renderVipChatUsers);
 $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendVipChatReply()}});
 
 </script>
-</body></html>
+<script src="./sweet-admin-premium.js?v=1"></script></body></html>
