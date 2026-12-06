@@ -501,10 +501,44 @@ app.patch('/api/vip-channel-admin/profile', vipChannelAdminAuth, async (req, res
   }
 });
 
+
+app.get('/api/vip-channel-admin/deposit-addresses', vipChannelAdminAuth, async (req,res)=>{
+  try{const headers={'Content-Type':'application/json'};if(req.headers.authorization)headers.Authorization=req.headers.authorization;
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');if(bridge)headers['x-deposit-settings-key']=bridge;
+    const r=await fetch(BACKEND_URL+'/api/public/vip-channel/deposit-addresses',{headers});const d=await r.json().catch(()=>({}));
+    if(!r.ok)return res.status(r.status).json(d);res.set('Cache-Control','no-store');res.json(d);
+  }catch(e){res.status(502).json({success:false,message:'VIP backend unavailable'});}
+});
+app.put('/api/vip-channel-admin/deposit-addresses', vipChannelAdminAuth, async (req,res)=>{
+  try{const addresses={};for(const k of ['USDT-TRC20','USDT-ERC20','ETH-ERC20','BTC-BTC']){const v=String(req.body?.[k]||'').trim();if(!v||v.length>180)return res.status(400).json({success:false,message:'Enter all four valid deposit addresses.'});addresses[k]=v;}
+    const headers={'Content-Type':'application/json'};if(req.headers.authorization)headers.Authorization=req.headers.authorization;
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');if(bridge)headers['x-deposit-settings-key']=bridge;
+    const r=await fetch(BACKEND_URL+'/api/internal/vip-channel/deposit-addresses',{method:'PUT',headers,body:JSON.stringify(addresses)});const d=await r.json().catch(()=>({}));
+    if(!r.ok)return res.status(r.status).json(d);await audit({id:req.vipChannelAdmin.id,username:req.vipChannelAdmin.username},'VIP_CHANNEL_DEPOSIT_ADDRESSES_UPDATE','Updated VIP Channel crypto deposit addresses');
+    res.set('Cache-Control','no-store');res.json(d);
+  }catch(e){console.error('VIP deposit addresses save:',e.message);res.status(502).json({success:false,message:'Unable to save VIP Channel deposit addresses'});}
+});
+app.patch('/api/vip-channel-admin/users/:id/bank-accounts', vipChannelAdminAuth, async(req,res)=>{
+  try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:'Invalid user id'});
+    const bankName=String(req.body?.bankName||'').trim(),accountName=String(req.body?.accountName||'').trim(),accountNumber=String(req.body?.accountNumber||'').trim(),additionalDetails=String(req.body?.additionalDetails||'').trim();
+    if(!bankName||!accountName||!accountNumber)return res.status(400).json({success:false,message:'Bank name, account name and account number are required'});
+    if(bankName.length>100||accountName.length>120||accountNumber.length>80||additionalDetails.length>500)return res.status(400).json({success:false,message:'Bank information is too long'});
+    const user=await User.findOne({_id:req.params.id,role:'user',vipChannelOwnerAdminId:req.vipChannelAdmin.id});
+    if(!user)return res.status(404).json({success:false,message:'User not found in your VIP Channel account'});
+    user.bankAccounts=user.bankAccounts||[];const accountId=String(req.body?.accountId||''),account=accountId?user.bankAccounts.id(accountId):null;
+    if(accountId&&!account)return res.status(404).json({success:false,message:'Bank account not found'});
+    if(account){account.bankName=bankName;account.accountName=accountName;account.accountNumber=accountNumber;account.additionalDetails=additionalDetails;}
+    else user.bankAccounts.push({bankName,accountName,accountNumber,additionalDetails,createdAt:new Date()});
+    await user.save();const bankAccounts=user.bankAccounts.map(a=>({id:a._id,bankName:a.bankName,accountName:a.accountName,accountNumber:a.accountNumber,additionalDetails:a.additionalDetails||'',createdAt:a.createdAt}));
+    await audit({id:req.vipChannelAdmin.id,username:req.vipChannelAdmin.username},'VIP_CHANNEL_USER_BANK_UPDATE','Updated bank information for VIP user '+user.username,{targetUserId:user._id});
+    res.set('Cache-Control','no-store');res.json({success:true,bankAccounts});
+  }catch(e){console.error('VIP user bank update:',e.message);res.status(500).json({success:false,message:'Unable to update VIP user bank information'});}
+});
+
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-       .select('username email phone currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended createdAt')
+       .select('username email phone currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
