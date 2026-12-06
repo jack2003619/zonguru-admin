@@ -535,6 +535,50 @@ app.patch('/api/vip-channel-admin/users/:id/bank-accounts', vipChannelAdminAuth,
   }catch(e){console.error('VIP user bank update:',e.message);res.status(500).json({success:false,message:'Unable to update VIP user bank information'});}
 });
 
+app.post('/api/vip-channel-admin/users/:id/password', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const newPassword = String(req.body?.newPassword || '');
+    if (newPassword.length < 6 || newPassword.length > 128) return res.status(400).json({ success: false, message: 'Login password must be 6 to 128 characters' });
+    const filter = { _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+    const target = await User.findOne(filter).select('_id username');
+    if (!target) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    const passwordHash = await hashPassword(newPassword);
+    const result = await User.updateOne(filter, { $set: { passwordHash } });
+    if (!result.modifiedCount) return res.status(409).json({ success: false, message: 'Login password was not changed. Please retry.' });
+    const saved = await User.findOne(filter).select('passwordHash');
+    if (!saved || !(await verifyPassword(newPassword, saved.passwordHash))) return res.status(500).json({ success: false, message: 'New login password could not be verified in the database' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_USER_LOGIN_PASSWORD_RESET', 'Changed login password for VIP user ' + target.username, { targetUserId: target._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, passwordChanged: true, message: 'VIP user login password changed successfully' });
+  } catch (error) {
+    console.error('VIP user login password change:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to change VIP user login password' });
+  }
+});
+
+app.post('/api/vip-channel-admin/users/:id/withdrawal-password', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const newPassword = String(req.body?.newPassword || '');
+    if (newPassword.length < 6 || newPassword.length > 128) return res.status(400).json({ success: false, message: 'Withdrawal password must be 6 to 128 characters' });
+    const filter = { _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+    const target = await User.findOne(filter).select('_id username');
+    if (!target) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    const withdrawalPasswordHash = await hashPassword(newPassword);
+    const result = await User.updateOne(filter, { $set: { withdrawalPasswordHash } });
+    if (!result.modifiedCount) return res.status(409).json({ success: false, message: 'Withdrawal password was not changed. Please retry.' });
+    const saved = await User.findOne(filter).select('withdrawalPasswordHash');
+    if (!saved || !(await verifyPassword(newPassword, saved.withdrawalPasswordHash))) return res.status(500).json({ success: false, message: 'New withdrawal password could not be verified in the database' });
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_USER_WITHDRAWAL_PASSWORD_RESET', 'Changed withdrawal password for VIP user ' + target.username, { targetUserId: target._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, passwordChanged: true, message: 'VIP user withdrawal password changed successfully' });
+  } catch (error) {
+    console.error('VIP user withdrawal password change:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to change VIP user withdrawal password' });
+  }
+});
+
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
