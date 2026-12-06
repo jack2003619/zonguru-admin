@@ -130,7 +130,7 @@ const platformSettingSchema = new mongoose.Schema({
 }, { collection: 'platform_settings', strict: false });
 const PlatformSetting = mongoose.model('AdminPlatformSetting', platformSettingSchema);
 const vipChannelMediaSchema = new mongoose.Schema({
-  type: { type: String, enum: ['banner','entry','gallery','video'], required: true, index: true },
+  type: { type: String, enum: ['banner','entry','gallery','hot','video'], required: true, index: true },
   title: { type: String, default: '', maxlength: 120 },
   caption: { type: String, default: '', maxlength: 240 },
   image: { type: String, default: '' },
@@ -637,7 +637,7 @@ app.post('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) =
     const image = String(req.body?.image || '').trim();
     const videoUrl = String(req.body?.videoUrl || '').trim();
     const sortOrder = Number(req.body?.sortOrder || 0);
-    if (!['banner', 'entry', 'gallery', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
+    if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
     if (title.length > 120 || caption.length > 240) return res.status(400).json({ success: false, message: 'Title or caption is too long' });
     if (type === 'video') {
       if (!/^https:\/\//i.test(videoUrl) || videoUrl.length > 2048) return res.status(400).json({ success: false, message: 'Enter a public HTTPS video URL (MP4 or WebM)' });
@@ -660,7 +660,7 @@ app.put('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, res
     const update = {};
     if (req.body?.type !== undefined) {
       const type = String(req.body.type);
-      if (!['banner', 'entry', 'gallery', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
+      if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
       update.type = type;
     }
     if (req.body?.title !== undefined) {
