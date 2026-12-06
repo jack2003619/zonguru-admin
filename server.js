@@ -856,7 +856,7 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended createdAt').sort({ createdAt: -1 }).limit(5000).lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance frozenAmount creditPoints totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended bankAccounts createdAt').sort({ createdAt: -1 }).limit(5000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
   } catch (error) {
@@ -1051,6 +1051,145 @@ app.patch('/api/main-admin/vip-channel/users/:id/status', auth, async (req, res)
   } catch (error) {
     console.error('Main Admin VIP user status:', error.message);
     res.status(500).json({ success: false, message: 'Unable to update VIP Channel user status' });
+  }
+});
+
+
+app.post('/api/main-admin/vip-channel/users/:id/credit-points', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const amount = Number(req.body?.amount);
+    if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1000000000)
+      return res.status(400).json({ success: false, message: 'Enter a non-zero whole-number credit points amount' });
+    const filter = { _id: req.params.id, ...vipChannelUserFilterForMain() };
+    const target = await User.findOne(filter).select('_id username').lean();
+    if (!target) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    const updated = await User.findOneAndUpdate(
+      { ...filter, $expr: { $gte: [{ $add: [{ $ifNull: ['$creditPoints', 0] }, amount] }, 0] } },
+      [{ $set: { creditPoints: { $add: [{ $ifNull: ['$creditPoints', 0] }, amount] } } }],
+      { new: true, projection: { username: 1, creditPoints: 1 } }
+    ).lean();
+    if (!updated) return res.status(400).json({ success: false, message: 'Insufficient credit points. The balance cannot go below zero.' });
+    await audit(req.admin, amount > 0 ? 'VIP_CHANNEL_CREDIT_POINTS_ADD' : 'VIP_CHANNEL_CREDIT_POINTS_SUBTRACT',
+      (amount > 0 ? 'Added ' : 'Subtracted ') + Math.abs(amount) + ' credit points for Sweet user ' + updated.username + '. New total: ' + Number(updated.creditPoints || 0),
+      { targetUserId: req.params.id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, username: updated.username, creditPoints: Number(updated.creditPoints || 0), adjustedBy: amount });
+  } catch (error) {
+    console.error('Main Admin VIP credit points adjustment:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update Sweet user credit points' });
+  }
+});
+
+app.post('/api/main-admin/vip-channel/users/:id/frozen-amount', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const frozenAmount = Number(req.body?.frozenAmount);
+    if (!Number.isFinite(frozenAmount) || frozenAmount < 0 || frozenAmount > 1000000000)
+      return res.status(400).json({ success: false, message: 'Frozen amount must be between 0 and 1,000,000,000 USDT' });
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, ...vipChannelUserFilterForMain() },
+      { $set: { frozenAmount: Number(frozenAmount.toFixed(2)) } },
+      { new: true, runValidators: true }
+    ).select('_id username frozenAmount');
+    if (!user) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    await audit(req.admin, 'VIP_CHANNEL_FROZEN_AMOUNT_UPDATE',
+      'Updated frozen amount for Sweet user ' + user.username + ' to ' + Number(user.frozenAmount || 0).toFixed(2) + ' USDT',
+      { targetUserId: user._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, username: user.username, frozenAmount: Number(user.frozenAmount || 0) });
+  } catch (error) {
+    console.error('Main Admin VIP frozen amount update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update Sweet user frozen amount' });
+  }
+});
+
+app.post('/api/main-admin/vip-channel/users/:id/password', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const newPassword = String(req.body?.newPassword || '');
+    if (newPassword.length < 6 || newPassword.length > 128) return res.status(400).json({ success: false, message: 'Login password must be 6 to 128 characters' });
+    const filter = { _id: req.params.id, ...vipChannelUserFilterForMain() };
+    const target = await User.findOne(filter).select('_id username');
+    if (!target) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    const passwordHash = hashPlatformUserPassword(newPassword);
+    const result = await User.updateOne(filter, { $set: { passwordHash } });
+    if (!result.modifiedCount) return res.status(409).json({ success: false, message: 'Login password was not changed. Please retry.' });
+    const saved = await User.findOne(filter).select('passwordHash');
+    if (!saved || !verifyPlatformUserPassword(newPassword, saved.passwordHash)) return res.status(500).json({ success: false, message: 'New login password could not be verified in the database' });
+    await audit(req.admin, 'VIP_CHANNEL_USER_LOGIN_PASSWORD_RESET', 'Changed login password for Sweet user ' + target.username, { targetUserId: target._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, passwordChanged: true, message: 'Sweet user login password changed successfully' });
+  } catch (error) {
+    console.error('Main Admin VIP login password change:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to change Sweet user login password' });
+  }
+});
+
+app.post('/api/main-admin/vip-channel/users/:id/withdrawal-password', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const newPassword = String(req.body?.newPassword || '');
+    if (newPassword.length < 6 || newPassword.length > 128) return res.status(400).json({ success: false, message: 'Withdrawal password must be 6 to 128 characters' });
+    const filter = { _id: req.params.id, ...vipChannelUserFilterForMain() };
+    const target = await User.findOne(filter).select('_id username');
+    if (!target) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    const withdrawalPasswordHash = hashPlatformUserPassword(newPassword);
+    const result = await User.updateOne(filter, { $set: { withdrawalPasswordHash } });
+    if (!result.modifiedCount) return res.status(409).json({ success: false, message: 'Withdrawal password was not changed. Please retry.' });
+    const saved = await User.findOne(filter).select('withdrawalPasswordHash');
+    if (!saved || !verifyPlatformUserPassword(newPassword, saved.withdrawalPasswordHash)) return res.status(500).json({ success: false, message: 'New withdrawal password could not be verified in the database' });
+    await audit(req.admin, 'VIP_CHANNEL_USER_WITHDRAWAL_PASSWORD_RESET', 'Changed withdrawal password for Sweet user ' + target.username, { targetUserId: target._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, passwordChanged: true, message: 'Sweet user withdrawal password changed successfully' });
+  } catch (error) {
+    console.error('Main Admin VIP withdrawal password change:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to change Sweet user withdrawal password' });
+  }
+});
+
+app.patch('/api/main-admin/vip-channel/users/:id/bank-accounts', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const filter = { _id: req.params.id, ...vipChannelUserFilterForMain() };
+    const user = await User.findOne(filter);
+    if (!user) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    user.bankAccounts = Array.isArray(user.bankAccounts) ? user.bankAccounts : [];
+    const removeAccountId = String(req.body?.removeAccountId || '');
+    if (removeAccountId) {
+      const before = user.bankAccounts.length;
+      user.bankAccounts = user.bankAccounts.filter(a => String(a._id || a.id) !== removeAccountId);
+      if (user.bankAccounts.length === before) return res.status(404).json({ success: false, message: 'Bank account not found' });
+    } else {
+      const bankName = String(req.body?.bankName || '').trim();
+      const accountName = String(req.body?.accountName || '').trim();
+      const accountNumber = String(req.body?.accountNumber || '').trim();
+      const additionalDetails = String(req.body?.additionalDetails || '').trim();
+      if (!bankName || !accountName || !accountNumber) return res.status(400).json({ success: false, message: 'Bank name, account name and account number are required' });
+      if (bankName.length > 100 || accountName.length > 120 || accountNumber.length > 80 || additionalDetails.length > 500) return res.status(400).json({ success: false, message: 'Bank information is too long' });
+      const accountId = String(req.body?.accountId || '');
+      const account = accountId ? user.bankAccounts.find(a => String(a._id || a.id) === accountId) : null;
+      if (accountId && !account) return res.status(404).json({ success: false, message: 'Bank account not found' });
+      if (account) {
+        account.bankName = bankName; account.accountName = accountName; account.accountNumber = accountNumber; account.additionalDetails = additionalDetails;
+      } else {
+        user.bankAccounts.push({ _id: new mongoose.Types.ObjectId(), bankName, accountName, accountNumber, additionalDetails, createdAt: new Date() });
+      }
+    }
+    user.markModified('bankAccounts');
+    await user.save();
+    const bankAccounts = user.bankAccounts.map(a => ({ _id: a._id || a.id, bankName: a.bankName, accountName: a.accountName, accountNumber: a.accountNumber, additionalDetails: a.additionalDetails || '', createdAt: a.createdAt }));
+    await audit(req.admin, 'VIP_CHANNEL_USER_BANK_UPDATE', 'Updated bank information for Sweet user ' + user.username, { targetUserId: user._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, bankAccounts });
+  } catch (error) {
+    console.error('Main Admin VIP bank account update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update Sweet user bank information' });
   }
 });
 
