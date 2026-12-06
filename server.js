@@ -525,11 +525,11 @@ app.patch('/api/vip-channel-admin/users/:id/bank-accounts', vipChannelAdminAuth,
     if(bankName.length>100||accountName.length>120||accountNumber.length>80||additionalDetails.length>500)return res.status(400).json({success:false,message:'Bank information is too long'});
     const user=await User.findOne({_id:req.params.id,role:'user',vipChannelOwnerAdminId:req.vipChannelAdmin.id});
     if(!user)return res.status(404).json({success:false,message:'User not found in your VIP Channel account'});
-    user.bankAccounts=user.bankAccounts||[];const accountId=String(req.body?.accountId||''),account=accountId?user.bankAccounts.id(accountId):null;
+    user.bankAccounts=Array.isArray(user.bankAccounts)?user.bankAccounts:[];const accountId=String(req.body?.accountId||''),account=accountId?user.bankAccounts.find(a=>String(a._id||a.id)===accountId):null;
     if(accountId&&!account)return res.status(404).json({success:false,message:'Bank account not found'});
     if(account){account.bankName=bankName;account.accountName=accountName;account.accountNumber=accountNumber;account.additionalDetails=additionalDetails;}
-    else user.bankAccounts.push({bankName,accountName,accountNumber,additionalDetails,createdAt:new Date()});
-    await user.save();const bankAccounts=user.bankAccounts.map(a=>({id:a._id,bankName:a.bankName,accountName:a.accountName,accountNumber:a.accountNumber,additionalDetails:a.additionalDetails||'',createdAt:a.createdAt}));
+    else user.bankAccounts.push({_id:new mongoose.Types.ObjectId(),bankName,accountName,accountNumber,additionalDetails,createdAt:new Date()});
+    user.markModified('bankAccounts');await user.save();const bankAccounts=user.bankAccounts.map(a=>({id:a._id||a.id,bankName:a.bankName,accountName:a.accountName,accountNumber:a.accountNumber,additionalDetails:a.additionalDetails||'',createdAt:a.createdAt}));
     await audit({id:req.vipChannelAdmin.id,username:req.vipChannelAdmin.username},'VIP_CHANNEL_USER_BANK_UPDATE','Updated bank information for VIP user '+user.username,{targetUserId:user._id});
     res.set('Cache-Control','no-store');res.json({success:true,bankAccounts});
   }catch(e){console.error('VIP user bank update:',e.message);res.status(500).json({success:false,message:'Unable to update VIP user bank information'});}
