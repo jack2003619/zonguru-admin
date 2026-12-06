@@ -635,11 +635,19 @@ app.post('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) =
     const title = String(req.body?.title || '').trim();
     const caption = String(req.body?.caption || '').trim();
     const image = String(req.body?.image || '').trim();
-    const videoUrl = String(req.body?.videoUrl || '').trim();
+    let videoUrl = String(req.body?.videoUrl || '').trim();
+    const iframeSrc = videoUrl.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (iframeSrc) videoUrl = iframeSrc[1].trim();
     const sortOrder = Number(req.body?.sortOrder || 0);
     if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
     if (title.length > 120 || caption.length > 240) return res.status(400).json({ success: false, message: 'Title or caption is too long' });
-    if (type === 'video' && (!/^https:\/\//i.test(videoUrl) || videoUrl.length > 2048)) return res.status(400).json({ success: false, message: 'Enter a public HTTPS video URL' });
+    if (type === 'video') {
+      let parsedVideoUrl;
+      try { parsedVideoUrl = new URL(videoUrl); } catch { return res.status(400).json({ success: false, message: 'Enter a valid HTTPS video URL or iframe embed code' }); }
+      if (parsedVideoUrl.protocol !== 'https:' || !parsedVideoUrl.hostname || parsedVideoUrl.username || parsedVideoUrl.password || videoUrl.length > 2048)
+        return res.status(400).json({ success: false, message: 'Enter a public HTTPS video URL or iframe embed code' });
+      videoUrl = parsedVideoUrl.href;
+    }
     if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024) return res.status(400).json({ success: false, message: 'Upload a cover image (PNG, JPG, WEBP or GIF) up to 9 MB' });
     if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
     const item = await VipChannelMedia.create({ type, title, caption, image, videoUrl: type === 'video' ? videoUrl : '', sortOrder, active: true, ownerVipAdminId: req.vipChannelAdmin.id, ownerVipAdminUsername: req.vipChannelAdmin.username });
