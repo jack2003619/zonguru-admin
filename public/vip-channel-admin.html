@@ -25,7 +25,12 @@ button{border:1px solid #39465b;border-radius:9px;padding:10px 14px;background:#
 <main>
 <section id="loginPanel" class="panel loginbox">
 <h1>Sweet Admin</h1><p class="muted">Sign in with your assigned administrator account.</p>
-<div class="notice" style="display:block">VIP CHANNEL ADMIN · Dedicated administrator access</div>
+<div class="notice" style="display:block">SWEET VIP CHANNEL · Dedicated administrator access</div>
+<div class="tabs" style="margin:14px 0 8px">
+<button type="button" id="loginModeVip" class="active" onclick="setAdminLoginMode('vip')">VIP Admin</button>
+<button type="button" id="loginModeMain" onclick="setAdminLoginMode('main')">Main Admin</button>
+</div>
+<p id="loginModeHint" class="muted">Sign in with your assigned VIP Admin account.</p>
 <div class="field" style="margin-top:12px"><label>Username</label><input id="loginUser" autocomplete="username"></div>
 <div class="field" style="margin-top:12px"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
 <div class="actions"><button class="primary" onclick="login()">Sign in</button></div><div id="loginMsg" class="notice hidden"></div>
@@ -99,7 +104,26 @@ $('platformBrandFile')?.addEventListener('change',async()=>{const file=$('platfo
 async function request(path,opts={}){opts.headers={...(opts.headers||{}),'Content-Type':'application/json'};if(session?.token)opts.headers.Authorization='Bearer '+session.token;const r=await fetch(API+path,opts);const d=await r.json().catch(()=>({success:false,message:'Server returned invalid JSON'}));if(!r.ok||d.success===false)throw new Error(d.message||'Request failed ('+r.status+')');return d}
 function notice(id,msg,kind=''){const e=$(id);e.textContent=msg;e.className='notice'+(kind?' '+kind:'');e.classList.remove('hidden')}
 function hide(id){$(id).classList.add('hidden')}
-async function login(){try{const d=await fetch(API+'/api/vip-channel-admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw new Error(j.message||'VIP Admin login failed');return j});session={token:d.token,role:'vip',admin:d.admin};sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));showApp()}catch(e){notice('loginMsg',e.message,'bad')}}
+let adminLoginMode='vip';
+function setAdminLoginMode(mode){
+ adminLoginMode=mode==='main'?'main':'vip';
+ $('loginModeVip').classList.toggle('active',adminLoginMode==='vip');
+ $('loginModeMain').classList.toggle('active',adminLoginMode==='main');
+ $('loginModeHint').textContent=adminLoginMode==='main'
+  ?'Main Admin signs in with the ADMIN_USERNAME and ADMIN_PASSWORD configured on the VIP Admin API service in Render. If ADMIN_USERNAME is not set, the server default is admin.'
+  :'Sign in with your assigned VIP Admin account.';
+ $('loginMsg').classList.add('hidden');
+}
+async function login(){
+ try{
+  const isMain=adminLoginMode==='main';
+  const endpoint=isMain?'/api/admin/login':'/api/vip-channel-admin/login';
+  const d=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw new Error(j.message||(isMain?'Main Admin login failed':'VIP Admin login failed'));return j});
+  session={token:d.token,role:isMain?'main':'vip',admin:d.admin};
+  sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));
+  showApp();
+ }catch(e){notice('loginMsg',e.message,'bad')}
+}
 function logout(){session=null;sessionStorage.removeItem('vipChannelAdminSession');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
 function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('brandingPanel').classList.toggle('hidden',session.role!=='main');if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){['admins','users','activations','transactions','chat'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});['mainAdmins','mainUsers','mainActivations','mainTransactions','mainChat'].forEach(x=>$(x).classList.add('hidden'));$('vipChatBack').classList.add('hidden');if(tab==='admins'){$('mainAdmins').classList.remove('hidden');$('adminTablePanel').classList.remove('hidden')}else{$('adminTablePanel').classList.add('hidden');if(tab==='users')$('mainUsers').classList.remove('hidden');if(tab==='activations')$('mainActivations').classList.remove('hidden');if(tab==='transactions'){$('mainTransactions').classList.remove('hidden');loadTransactions()}if(tab==='chat'){$('mainChat').classList.remove('hidden');loadVipChatUsers()}}if(tab!=='chat')stopVipChatPolling()}
