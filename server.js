@@ -2703,7 +2703,6 @@ process.on('SIGTERM', () => {
   });
 }
 
-/* Platform user hashes use the platform backend's salt:hash format. */
 function hashPlatformUserPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   return salt + ':' + crypto.scryptSync(String(password), salt, 64).toString('hex');
