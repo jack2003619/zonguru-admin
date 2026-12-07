@@ -2815,6 +2815,41 @@ app.get('/api/vip-channel-admin/chats/:userId', vipChannelAdminAuth, (req, res) 
 app.post('/api/main-admin/vip-channel/chats/:userId/reply', auth, (req, res) => vipChannelChatReply(req, res, req.params.userId, true));
 app.post('/api/vip-channel-admin/chats/:userId/reply', vipChannelAdminAuth, (req, res) => vipChannelChatReply(req, res, req.params.userId, false));
 
+async function vipChannelDashboardSummary(req, res, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const users = await vipChannelListUsers(isMain, req);
+    const ids = users.map(user => user._id);
+    if (!ids.length) {
+      res.set('Cache-Control', 'no-store');
+      return res.json({ success: true, totalIncomeUSDT: 0, totalDepositUSDT: 0, totalWithdrawalUSDT: 0 });
+    }
+    const [transactions, activations] = await Promise.all([
+      Transaction.find({ userId: { $in: ids } }).select('userId type status amount amountUSDT convertedAmountUSDT currency').lean(),
+      VipChannelActivation.find({ userId: { $in: ids } }).select('userId status profitUSDT').lean()
+    ]);
+    const approved = transactions.filter(tx => String(tx.status || '').trim().toLowerCase() === 'approved');
+    const amountUSDT = tx => {
+      const raw = tx.amountUSDT ?? tx.convertedAmountUSDT ?? (String(tx.currency || 'USDT').toUpperCase() === 'USDT' ? tx.amount : 0);
+      const value = Number(raw || 0);
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    };
+    const sum = rows => Number(rows.reduce((total, row) => total + amountUSDT(row), 0).toFixed(2));
+    const totalDepositUSDT = sum(approved.filter(tx => String(tx.type || '').toLowerCase() === 'deposit'));
+    const totalWithdrawalUSDT = sum(approved.filter(tx => ['withdrawal', 'withdraw'].includes(String(tx.type || '').toLowerCase())));
+    const completed = activations.filter(item => ['completed', 'complete', 'finished', 'success'].includes(String(item.status || '').trim().toLowerCase()));
+    const totalIncomeUSDT = Number(completed.reduce((total, item) => {
+      const value = Number(item.profitUSDT || 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0).toFixed(2));
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, totalIncomeUSDT, totalDepositUSDT, totalWithdrawalUSDT, approvedTransactionCount: approved.length, completedActivationCount: completed.length });
+  } catch (error) {
+    console.error('VIP Channel dashboard summary:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load VIP Channel dashboard totals' });
+  }
+}
+
 async function vipChannelTransactions(req, res, isMain) {
   try {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
