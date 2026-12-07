@@ -796,6 +796,7 @@ async function ensureVipChannelMediaMigrated() {
 // Main Admin VIP media is stored only in the authoritative Sweet platform backend.
 app.get('/api/main-admin/vip-channel/media', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  res.set('Cache-Control', 'no-store');
   try { await ensureVipChannelMediaMigrated(); }
   catch (error) {
     console.error('Legacy Sweet VIP media migration:', error.message);
