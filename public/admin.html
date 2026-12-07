@@ -1017,8 +1017,10 @@ async function loadVipChannelAdmin(){
   if(!vipChannelItems.length){body.innerHTML='<tr><td colspan="6">No VIP Channel content has been added yet.</td></tr>';return;}
   body.innerHTML=vipChannelItems.map(item=>{
    const type={banner:'Top banner',entry:'Entrance tile',gallery:'Gallery image',video:'Video'}[item.type]||item.type;
-   return '<tr><td>'+esc(type)+'</td><td><img src="'+esc(item.image||'')+'" alt="" style="width:76px;height:48px;object-fit:cover;border-radius:7px;background:#111"></td><td><b>'+esc(item.title)+'</b><div style="color:#777;font-size:12px">'+esc(item.caption||'')+'</div>'+(item.videoUrl?'<div style="color:#777;font-size:11px;word-break:break-all">'+esc(item.videoUrl)+'</div>':'')+'</td><td>'+Number(item.sortOrder||0)+'</td><td>'+(item.active?'Active':'Hidden')+'</td><td><button class="secondary" type="button" onclick="editVipChannelItem(\\''+esc(item.id)+'\\')">Edit</button> <button class="danger" type="button" onclick="deleteVipChannelItem(\\''+esc(item.id)+'\\')">Delete</button></td></tr>';
+   return '<tr><td>'+esc(type)+'</td><td><img src="'+esc(item.image||'')+'" alt="" style="width:76px;height:48px;object-fit:cover;border-radius:7px;background:#111"></td><td><b>'+esc(item.title)+'</b><div style="color:#777;font-size:12px">'+esc(item.caption||'')+'</div>'+(item.videoUrl?'<div style="color:#777;font-size:11px;word-break:break-all">'+esc(item.videoUrl)+'</div>':'')+'</td><td>'+Number(item.sortOrder||0)+'</td><td>'+(item.active?'Active':'Hidden')+'</td><td><button class="secondary" type="button" data-vc-edit="'+esc(item.id)+'">Edit</button> <button class="danger" type="button" data-vc-delete="'+esc(item.id)+'">Delete</button></td></tr>';
   }).join('');
+  body.querySelectorAll('[data-vc-edit]').forEach(button=>button.addEventListener('click',()=>editVipChannelItem(button.dataset.vcEdit)));
+  body.querySelectorAll('[data-vc-delete]').forEach(button=>button.addEventListener('click',()=>deleteVipChannelItem(button.dataset.vcDelete)));
  }catch(e){msg('vipChannelMsg',e.message||'Unable to load VIP Channel content.');}
 }
 function editVipChannelItem(id){
