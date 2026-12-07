@@ -702,88 +702,16 @@ app.get('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) =>
   }
 });
 
+// VIP Admins may view their assigned users and settings, but global Sweet VIP
+// Channel photos/videos are controlled exclusively by the Main Admin.
 app.post('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) => {
-  try {
-    const type = String(req.body?.type || '');
-    const title = String(req.body?.title || '').trim();
-    const caption = String(req.body?.caption || '').trim();
-    const image = String(req.body?.image || '').trim();
-    let videoUrl = String(req.body?.videoUrl || '').trim();
-    const iframeSrc = videoUrl.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
-    if (iframeSrc) videoUrl = iframeSrc[1].trim();
-    const sortOrder = Number(req.body?.sortOrder || 0);
-    if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
-    if (title.length > 120 || caption.length > 240) return res.status(400).json({ success: false, message: 'Title or caption is too long' });
-    if (type === 'video') {
-      let parsedVideoUrl;
-      try { parsedVideoUrl = new URL(videoUrl); } catch { return res.status(400).json({ success: false, message: 'Enter a valid HTTPS video URL or iframe embed code' }); }
-      if (parsedVideoUrl.protocol !== 'https:' || !parsedVideoUrl.hostname || parsedVideoUrl.username || parsedVideoUrl.password || videoUrl.length > 2048)
-        return res.status(400).json({ success: false, message: 'Enter a public HTTPS video URL or iframe embed code' });
-      videoUrl = parsedVideoUrl.href;
-    }
-    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024) return res.status(400).json({ success: false, message: 'Upload a cover image (PNG, JPG, WEBP or GIF) up to 9 MB' });
-    if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
-    const item = await VipChannelMedia.create({ type, title, caption, image, videoUrl: type === 'video' ? videoUrl : '', sortOrder, active: true, ownerVipAdminId: req.vipChannelAdmin.id, ownerVipAdminUsername: req.vipChannelAdmin.username });
-    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_CREATE', 'Added VIP Channel ' + type + ' content: ' + title);
-    res.status(201).json({ success: true, item });
-  } catch (error) {
-    console.error('VIP Admin media create:', error.message);
-    res.status(500).json({ success: false, message: 'Unable to save VIP Channel content' });
-  }
+  return res.status(403).json({ success: false, message: 'Only the Main Admin can add Sweet VIP Channel photos and videos' });
 });
-
 app.put('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, res) => {
-  try {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid content id' });
-    const update = {};
-    if (req.body?.type !== undefined) {
-      const type = String(req.body.type);
-      if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type)) return res.status(400).json({ success: false, message: 'Choose a valid content type' });
-      update.type = type;
-    }
-    if (req.body?.title !== undefined) {
-      update.title = String(req.body.title || '').trim();
-      if (update.title.length > 120) return res.status(400).json({ success: false, message: 'Title is too long' });
-    }
-    if (req.body?.caption !== undefined) {
-      update.caption = String(req.body.caption || '').trim();
-      if (update.caption.length > 240) return res.status(400).json({ success: false, message: 'Caption is too long' });
-    }
-    if (req.body?.videoUrl !== undefined) { const videoUrl = String(req.body.videoUrl || '').trim(); if (videoUrl && !/^https:\/\//i.test(videoUrl)) return res.status(400).json({ success: false, message: 'Video URL must use HTTPS' }); update.videoUrl = videoUrl; }
-    if (req.body?.image !== undefined) {
-      const image = String(req.body.image || '').trim();
-      if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image) || image.length > 12 * 1024 * 1024)
-        return res.status(400).json({ success: false, message: 'Upload a PNG, JPG, WEBP or GIF image up to 9 MB' });
-      update.image = image;
-    }
-    if (req.body?.sortOrder !== undefined) {
-      const sortOrder = Number(req.body.sortOrder);
-      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return res.status(400).json({ success: false, message: 'Sort order must be between 0 and 9999' });
-      update.sortOrder = sortOrder;
-    }
-    if (req.body?.active !== undefined) update.active = req.body.active === true || String(req.body.active).toLowerCase() === 'true';
-    update.updatedAt = new Date();
-    const item = await VipChannelMedia.findOneAndUpdate({ _id: req.params.id, ownerVipAdminId: req.vipChannelAdmin.id }, { $set: update }, { new: true, runValidators: true });
-    if (!item) return res.status(404).json({ success: false, message: 'VIP Channel content not found in your account' });
-    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_UPDATE', 'Updated VIP Channel content: ' + (item.title || String(item._id)));
-    res.json({ success: true, item });
-  } catch (error) {
-    console.error('VIP Admin media update:', error.message);
-    res.status(500).json({ success: false, message: 'Unable to update VIP Channel content' });
-  }
+  return res.status(403).json({ success: false, message: 'Only the Main Admin can edit Sweet VIP Channel photos and videos' });
 });
-
 app.delete('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, res) => {
-  try {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid content id' });
-    const item = await VipChannelMedia.findOneAndDelete({ _id: req.params.id, ownerVipAdminId: req.vipChannelAdmin.id });
-    if (!item) return res.status(404).json({ success: false, message: 'VIP Channel content not found in your account' });
-    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_ADMIN_MEDIA_DELETE', 'Deleted VIP Channel content: ' + (item.title || String(item._id)));
-    res.json({ success: true, deleted: true });
-  } catch (error) {
-    console.error('VIP Admin media delete:', error.message);
-    res.status(500).json({ success: false, message: 'Unable to delete VIP Channel content' });
-  }
+  return res.status(403).json({ success: false, message: 'Only the Main Admin can delete Sweet VIP Channel photos and videos' });
 });
 
 // Main Admin can manage all Sweet VIP Channel media (including items owned by Second Admins).
