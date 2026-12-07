@@ -2940,8 +2940,16 @@ app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) =
 const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
 
 mongoose.connect(MONGO_URL)
-  .then(() => {
+  .then(async () => {
     console.log('MongoDB connected successfully');
+    // Reconcile legacy Sweet Main Admin media automatically after the shared
+    // backend URL and bridge secret are available; the migration is idempotent.
+    try {
+      await ensureVipChannelMediaMigrated();
+      console.log('Sweet VIP Channel shared-media migration check completed');
+    } catch (migrationError) {
+      console.error('Sweet VIP Channel shared-media migration check failed:', migrationError.message);
+    }
   })
   .catch(error => {
     console.error('MongoDB connection failed:', error.message);
