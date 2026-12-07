@@ -539,13 +539,39 @@ app.get('/api/vip-channel-admin/deposit-addresses', vipChannelAdminAuth, async (
   }catch(e){res.status(502).json({success:false,message:'VIP backend unavailable'});}
 });
 app.put('/api/vip-channel-admin/deposit-addresses', vipChannelAdminAuth, async (req,res)=>{
-  try{const addresses={};for(const k of ['USDT-TRC20','USDT-ERC20','ETH-ERC20','BTC-BTC']){const v=String(req.body?.[k]||'').trim();if(!v||v.length>180)return res.status(400).json({success:false,message:'Enter all four valid deposit addresses.'});addresses[k]=v;}
-    const headers={'Content-Type':'application/json'};if(req.headers.authorization)headers.Authorization=req.headers.authorization;
-    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');if(bridge)headers['x-deposit-settings-key']=bridge;
-    const r=await fetch(BACKEND_URL+'/api/internal/vip-channel/deposit-addresses',{method:'PUT',headers,body:JSON.stringify(addresses)});const d=await r.json().catch(()=>({}));
-    if(!r.ok)return res.status(r.status).json(d);await audit({id:req.vipChannelAdmin.id,username:req.vipChannelAdmin.username},'VIP_CHANNEL_DEPOSIT_ADDRESSES_UPDATE','Updated VIP Channel crypto deposit addresses');
+  return res.status(403).json({success:false,message:'Only the Main Admin can change VIP Channel deposit addresses'});
+});
+
+app.get('/api/main-admin/vip-channel/deposit-addresses', auth, async (req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+  try{
+    const headers={'Content-Type':'application/json'};
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
+    if(bridge)headers['x-deposit-settings-key']=bridge;
+    const r=await fetch(BACKEND_URL+'/api/public/vip-channel/deposit-addresses',{headers});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)return res.status(r.status).json(d);
     res.set('Cache-Control','no-store');res.json(d);
-  }catch(e){console.error('VIP deposit addresses save:',e.message);res.status(502).json({success:false,message:'Unable to save VIP Channel deposit addresses'});}
+  }catch(e){console.error('Main Admin VIP deposit address load:',e.message);res.status(502).json({success:false,message:'Unable to load VIP Channel deposit addresses'});}
+});
+app.put('/api/main-admin/vip-channel/deposit-addresses', auth, async (req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+  try{
+    const addresses={};
+    for(const k of ['USDT-TRC20','USDT-ERC20','ETH-ERC20','BTC-BTC']){
+      const v=String(req.body?.[k]||'').trim();
+      if(!v||v.length>180)return res.status(400).json({success:false,message:'Enter all four valid deposit addresses.'});
+      addresses[k]=v;
+    }
+    const headers={'Content-Type':'application/json'};
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
+    if(bridge)headers['x-deposit-settings-key']=bridge;
+    const r=await fetch(BACKEND_URL+'/api/internal/vip-channel/deposit-addresses',{method:'PUT',headers,body:JSON.stringify(addresses)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)return res.status(r.status).json(d);
+    await audit(req.admin,'VIP_CHANNEL_MAIN_DEPOSIT_ADDRESSES_UPDATE','Main Admin updated VIP Channel deposit addresses');
+    res.set('Cache-Control','no-store');res.json(d);
+  }catch(e){console.error('Main Admin VIP deposit address save:',e.message);res.status(502).json({success:false,message:'Unable to save VIP Channel deposit addresses'});}
 });
 app.patch('/api/vip-channel-admin/users/:id/bank-accounts', vipChannelAdminAuth, async(req,res)=>{
   try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:'Invalid user id'});
