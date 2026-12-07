@@ -741,10 +741,66 @@ app.delete('/api/vip-channel-admin/media/:id', vipChannelAdminAuth, async (req, 
 });
 
 // Main Admin can manage all Sweet VIP Channel media (including items owned by Second Admins).
+// One-time, idempotent migration of Main Admin media created before the shared
+// backend bridge was introduced. Keep the legacy collection intact as a backup.
+let vipChannelMediaMigrationPromise = null;
+async function ensureVipChannelMediaMigrated() {
+  if (vipChannelMediaMigrationPromise) return vipChannelMediaMigrationPromise;
+  vipChannelMediaMigrationPromise = (async () => {
+    const migrationKey = 'sweet_vip_channel_shared_media_migration_v1';
+    const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
+    if (marker?.value?.completed === true) return;
+    const legacyItems = await VipChannelMedia.find({
+      $or: [{ ownerVipAdminId: null }, { ownerVipAdminId: '' }, { ownerVipAdminId: { $exists: false } }]
+    }).sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
+    const bridge = String(process.env.BACKEND_BRIDGE_SECRET || '');
+    if (legacyItems.length && !bridge) throw new Error('Backend bridge secret is not configured');
+    let migrated = 0, skipped = 0;
+    for (const item of legacyItems) {
+      const type = String(item.type || '');
+      const image = String(item.image || '');
+      if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type) || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(image)) {
+        skipped++;
+        continue;
+      }
+      const fallbackTitle = type === 'video' ? 'VIP Channel video' : 'VIP Channel content';
+      const payload = {
+        legacyAdminMediaId: String(item._id),
+        type,
+        title: String(item.title || fallbackTitle).trim().slice(0, 120),
+        caption: String(item.caption || '').slice(0, 240),
+        image,
+        videoUrl: type === 'video' ? String(item.videoUrl || '') : '',
+        sortOrder: Number.isInteger(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
+        active: item.active !== false
+      };
+      const response = await fetch(BACKEND_URL + '/api/internal/vip-channel/media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-deposit-settings-key': bridge },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success !== true) throw new Error(data.message || 'Legacy VIP media migration failed');
+      migrated++;
+    }
+    await PlatformSetting.findOneAndUpdate(
+      { key: migrationKey },
+      { $set: { value: { completed: true, migrated, skipped, completedAt: new Date() }, updatedAt: new Date() } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  })();
+  try { await vipChannelMediaMigrationPromise; }
+  finally { vipChannelMediaMigrationPromise = null; }
+}
+
 // Main Admin VIP media is stored only in the authoritative Sweet platform backend.
-// This prevents the admin API's separate MongoDB from diverging from user content.
 app.get('/api/main-admin/vip-channel/media', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try { await ensureVipChannelMediaMigrated(); }
+  catch (error) {
+    console.error('Legacy Sweet VIP media migration:', error.message);
+    return res.status(502).json({ success: false, message: 'Unable to synchronize existing Sweet VIP Channel content' });
+  }
   return proxyBackend(req, res, '/api/internal/vip-channel/media');
 });
 app.post('/api/main-admin/vip-channel/media', auth, async (req, res) => {
