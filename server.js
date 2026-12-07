@@ -747,7 +747,7 @@ let vipChannelMediaMigrationPromise = null;
 async function ensureVipChannelMediaMigrated() {
   if (vipChannelMediaMigrationPromise) return vipChannelMediaMigrationPromise;
   vipChannelMediaMigrationPromise = (async () => {
-    const migrationKey = 'sweet_vip_channel_shared_media_migration_v2';
+    const migrationKey = 'sweet_vip_channel_shared_media_migration_v3';
     const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
     if (marker?.value?.completed === true) return;
     const legacyItems = await VipChannelMedia.find({
@@ -1509,53 +1509,32 @@ function cleanVipChannelAdminItem(item){
 function validVipChannelAdminImage(image){
   return typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(image)&&image.length<=500000;
 }
+// Keep the legacy Main Admin gallery URLs, but make the shared platform backend
+// the single source of truth. The previous local Mongo handlers shadowed the
+// later proxy middleware, so new Main Admin uploads never reached user feeds.
 app.get('/api/admin/vip-channel',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    const items=await VipChannelMedia.find().sort({type:1,sortOrder:1,createdAt:-1}).lean();
-    res.set('Cache-Control','no-store');res.json({success:true,items:items.map(cleanVipChannelAdminItem)});
-  }catch(e){console.error('Load VIP Channel images:',e.message);res.status(500).json({success:false,message:'Unable to load VIP Channel images'});}
+  try{await ensureVipChannelMediaMigrated();}
+  catch(error){console.error('Legacy Sweet VIP media migration:',error.message);return res.status(502).json({success:false,message:'Unable to synchronize existing Sweet VIP Channel content'});}
+  return proxyBackend(req,res,'/api/internal/vip-channel/media');
 });
 app.post('/api/admin/vip-channel/items',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    const type=String(req.body?.type||'gallery'),title=String(req.body?.title||'').trim(),caption=String(req.body?.caption||'').trim(),image=String(req.body?.image||''),sortOrder=Number(req.body?.sortOrder||0),active=req.body?.active!==false;
-    if(!['banner','entry','gallery'].includes(type))return res.status(400).json({success:false,message:'Choose a valid content type'});
-    if(!title||title.length>120||caption.length>240)return res.status(400).json({success:false,message:'Title is required and text must be within the allowed length'});
-    if(!validVipChannelAdminImage(image))return res.status(400).json({success:false,message:'Image must be PNG, JPG or WEBP and no larger than 500 KB after compression'});
-    if(!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999)return res.status(400).json({success:false,message:'Sort order must be between 0 and 9999'});
-    if(await VipChannelMedia.countDocuments()>=24)return res.status(400).json({success:false,message:'VIP Channel supports up to 24 images'});
-    const item=await VipChannelMedia.create({type,title,caption,image,sortOrder,active,updatedAt:new Date()});
-    await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Added VIP Channel image: '+title);
-    res.json({success:true,item:cleanVipChannelAdminItem(item.toObject()),message:'VIP Channel image saved'});
-  }catch(e){console.error('Create VIP Channel image:',e.message);res.status(500).json({success:false,message:'Unable to save VIP Channel image'});}
+  const result=await proxyBackend(req,res,'/api/internal/vip-channel/media');
+  if(res.statusCode<400)await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Added Sweet VIP Channel media');
+  return result;
 });
 app.put('/api/admin/vip-channel/items/:id',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:'Invalid image id'});
-    const update={updatedAt:new Date()};
-    if(req.body?.type!==undefined){const type=String(req.body.type);if(!['banner','entry','gallery'].includes(type))return res.status(400).json({success:false,message:'Choose a valid content type'});update.type=type;}
-    if(req.body?.title!==undefined){const title=String(req.body.title||'').trim();if(!title||title.length>120)return res.status(400).json({success:false,message:'Title is required and must be 120 characters or fewer'});update.title=title;}
-    if(req.body?.caption!==undefined){const caption=String(req.body.caption||'').trim();if(caption.length>240)return res.status(400).json({success:false,message:'Caption must be 240 characters or fewer'});update.caption=caption;}
-    if(req.body?.image!==undefined){const image=String(req.body.image||'');if(!validVipChannelAdminImage(image))return res.status(400).json({success:false,message:'Image must be PNG, JPG or WEBP and no larger than 500 KB after compression'});update.image=image;}
-    if(req.body?.sortOrder!==undefined){const sortOrder=Number(req.body.sortOrder);if(!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999)return res.status(400).json({success:false,message:'Sort order must be between 0 and 9999'});update.sortOrder=sortOrder;}
-    if(req.body?.active!==undefined)update.active=req.body.active===true||String(req.body.active).toLowerCase()==='true';
-    const item=await VipChannelMedia.findByIdAndUpdate(req.params.id,{$set:update},{new:true,runValidators:true});
-    if(!item)return res.status(404).json({success:false,message:'VIP Channel image not found'});
-    await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Updated VIP Channel image: '+(item.title||String(item._id)));
-    res.json({success:true,item:cleanVipChannelAdminItem(item.toObject()),message:'VIP Channel image updated'});
-  }catch(e){console.error('Update VIP Channel image:',e.message);res.status(500).json({success:false,message:'Unable to update VIP Channel image'});}
+  const result=await proxyBackend(req,res,'/api/internal/vip-channel/media/'+encodeURIComponent(req.params.id));
+  if(res.statusCode<400)await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Updated Sweet VIP Channel media');
+  return result;
 });
 app.delete('/api/admin/vip-channel/items/:id',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:'Invalid image id'});
-    const item=await VipChannelMedia.findByIdAndDelete(req.params.id);
-    if(!item)return res.status(404).json({success:false,message:'VIP Channel image not found'});
-    await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Deleted VIP Channel image: '+(item.title||String(item._id)));
-    res.json({success:true,deleted:true});
-  }catch(e){console.error('Delete VIP Channel image:',e.message);res.status(500).json({success:false,message:'Unable to delete VIP Channel image'});}
+  const result=await proxyBackend(req,res,'/api/internal/vip-channel/media/'+encodeURIComponent(req.params.id));
+  if(res.statusCode<400)await audit(req.admin,'VIP_CHANNEL_CONTENT_UPDATE','Deleted Sweet VIP Channel media');
+  return result;
 });
 
 app.get('/api/admin/telegram-support',auth,async(req,res)=>{
