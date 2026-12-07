@@ -747,7 +747,7 @@ let vipChannelMediaMigrationPromise = null;
 async function ensureVipChannelMediaMigrated() {
   if (vipChannelMediaMigrationPromise) return vipChannelMediaMigrationPromise;
   vipChannelMediaMigrationPromise = (async () => {
-    const migrationKey = 'sweet_vip_channel_shared_media_migration_v1';
+    const migrationKey = 'sweet_vip_channel_shared_media_migration_v2';
     const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
     if (marker?.value?.completed === true) return;
     const legacyItems = await VipChannelMedia.find({
