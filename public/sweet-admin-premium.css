@@ -272,3 +272,81 @@ body.sweet-premium-admin{
  .sweet-premium-admin header{padding:10px 12px!important;gap:8px;flex-wrap:wrap}
  .sweet-premium-admin .admin-content{padding:9px}
 }
+
+
+/* Restore the original Sweet dark-and-gold admin theme and keep the sidebar vertical on phones. */
+:root{
+ --sa-bg:#080706;--sa-surface:#15110d;--sa-ink:#f7eedb;--sa-muted:#b8aa91;
+ --sa-line:#70552d;--sa-gold:#d7b56d;--sa-light:#f2dca2;--sa-navy:#100d09;
+ --sa-navy-2:#20180f;--sa-shadow:0 18px 52px #0008;
+}
+html{color-scheme:dark!important}
+body.sweet-premium-admin{background:radial-gradient(ellipse at 50% -12%,#4b361b66,transparent 42%),#080706!important;color:#f7eedb!important}
+.sweet-premium-admin header{background:rgba(9,8,6,.97)!important;color:#f7eedb!important;border-color:#70552d!important;box-shadow:0 10px 32px #0008!important}
+.sweet-premium-admin .brand,.sweet-premium-admin h1,.sweet-premium-admin h2,.sweet-premium-admin h3,.sweet-premium-admin .panel h2,.sweet-premium-admin .panel h3,.sweet-premium-admin .panel h4{color:#f2dca2!important}
+.sweet-premium-admin .brand small,.sweet-premium-admin .muted,.sweet-premium-admin .sub{color:#b8aa91!important}
+.sweet-premium-admin #who{background:#211a11!important;color:#f2dca2!important;border:1px solid #70552d!important}
+.sweet-premium-admin #operations,.sweet-premium-admin #logout{background:linear-gradient(145deg,#211a11,#100d09)!important;color:#f2dca2!important;border:1px solid #70552d!important}
+.sweet-premium-admin #operations,.sweet-premium-admin button.primary{background:linear-gradient(115deg,#956a2c,#d1a958 50%,#f0d894)!important;color:#1a1208!important;border:1px solid #f0d894!important}
+.sweet-premium-admin main,.sweet-premium-admin #appPanel{background:transparent!important}
+.sweet-premium-admin .admin-shell{display:grid!important;grid-template-columns:248px minmax(0,1fr)!important;align-items:stretch;width:100%;max-width:1680px;margin:0 auto;min-height:calc(100vh - 70px)}
+.sweet-premium-admin .admin-sidebar{position:sticky!important;top:70px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:18px!important;min-height:calc(100vh - 70px)!important;max-height:calc(100vh - 70px)!important;overflow-y:auto!important;padding:22px 14px 16px!important;background:linear-gradient(180deg,#171109,#090806)!important;color:#f2dca2!important;border-right:1px solid #70552d!important}
+.sweet-premium-admin .sidebar-brand{display:flex!important;color:#f2dca2!important}
+.sweet-premium-admin .sidebar-brand small{color:#b8aa91!important}
+.sweet-premium-admin .sidebar-mark{background:linear-gradient(140deg,#956a2c,#d1a958)!important;color:#1a1208!important}
+.sweet-premium-admin .sidebar-nav{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;overflow:visible!important;background:transparent!important}
+.sweet-premium-admin .sidebar-nav button,.sweet-premium-admin .sidebar-nav a{display:flex!important;align-items:center!important;width:100%!important;min-width:0!important;min-height:42px!important;padding:10px 11px!important;background:transparent!important;color:#dfc991!important;border:1px solid transparent!important;border-radius:10px!important;text-align:left!important;white-space:normal!important;font-size:12px!important;text-decoration:none!important;box-shadow:none!important}
+.sweet-premium-admin .sidebar-nav button:hover,.sweet-premium-admin .sidebar-nav a:hover{background:#d7b56d18!important;color:#fff0c8!important}
+.sweet-premium-admin .sidebar-nav button.active{background:linear-gradient(110deg,#956a2c,#d1a958 50%,#f0d894)!important;color:#1a1208!important;border-color:#f0d894!important}
+.sweet-premium-admin .sidebar-nav button::before{color:#d7b56d!important}
+.sweet-premium-admin .sidebar-nav button.active::before{color:#1a1208!important}
+.sweet-premium-admin .sidebar-footer{color:#b8aa91!important;border-color:#70552d!important}
+.sweet-premium-admin .admin-content{min-width:0!important;background:transparent!important;padding:22px!important}
+.sweet-premium-admin .panel{background:linear-gradient(145deg,#211a11,#100d09)!important;color:#f7eedb!important;border:1px solid #70552d!important;box-shadow:0 18px 52px #0008!important}
+.sweet-premium-admin .dashboard-role,.sweet-premium-admin .pill{background:#302515!important;color:#f2dca2!important;border:1px solid #70552d!important}
+.sweet-premium-admin .statgrid>div,.sweet-premium-admin .statgrid .stat,.sweet-premium-admin .statgrid>div:nth-child(2){background:linear-gradient(145deg,#211a11,#110e0a)!important;color:#dfc991!important;border:1px solid #70552d!important}
+.sweet-premium-admin .statgrid b,.sweet-premium-admin .statgrid>div:nth-child(2) b{color:#f2dca2!important}
+.sweet-premium-admin .field label{color:#dfc991!important}
+.sweet-premium-admin input,.sweet-premium-admin select,.sweet-premium-admin textarea{background:#0d0b09!important;color:#f7eedb!important;border:1px solid #70552d!important;box-shadow:inset 0 1px 4px #0008!important}
+.sweet-premium-admin input::placeholder,.sweet-premium-admin textarea::placeholder{color:#b8aa91!important}
+.sweet-premium-admin button{background:linear-gradient(145deg,#211a11,#100d09)!important;color:#e9d6ad!important;border:1px solid #70552d!important}
+.sweet-premium-admin button.primary{background:linear-gradient(115deg,#956a2c,#d1a958 50%,#f0d894)!important;color:#1a1208!important}
+.sweet-premium-admin button.danger{background:#351b1b!important;color:#ffd4cb!important;border-color:#8c4840!important}
+.sweet-premium-admin .tablewrap{background:#0c0a08!important;border-color:#70552d!important}
+.sweet-premium-admin th{background:#211a11!important;color:#e7c982!important;border-color:#70552d!important}
+.sweet-premium-admin td{background:transparent!important;color:#e8ddc8!important;border-color:#70552d55!important}
+.sweet-premium-admin .notice{background:#211a11!important;color:#ead6a8!important;border-color:#70552d!important}
+.sweet-premium-admin .notice.ok{background:#14271c!important;color:#c8f0d2!important;border-color:#477451!important}
+.sweet-premium-admin .notice.bad{background:#351b1b!important;color:#ffd4cb!important;border-color:#8c4840!important}
+.sweet-premium-admin .vip-chat-users{background:#100d09!important;border-color:#70552d!important}
+.sweet-premium-admin .vip-chat-user{background:#1b160e!important;color:#f4e4bd!important;border-color:#594629!important}
+.sweet-premium-admin .vip-chat-user small{color:#d2c3a5!important}
+.sweet-premium-admin .vip-chat-user.active{background:#3a2b13!important;border-color:#d5ad57!important;color:#fff0c8!important}
+.sweet-premium-admin .vip-chat-head{background:#21190e!important;color:#f6dfaa!important;border-color:#755a2c!important}
+.sweet-premium-admin .vip-chat-body{background:#0e0c09!important;border-color:#594629!important}
+.sweet-premium-admin .vip-chat-body .msg.user{background:#f5f1fb!important;color:#241d2d!important;border-color:#e4d9f2!important}
+.sweet-premium-admin .vip-chat-body .msg.admin{background:#3a2b13!important;color:#fff0c8!important;border-color:#c29b4c!important}
+.sweet-premium-admin .vip-chat-compose textarea{background:#100d09!important;color:#f8e9c4!important;border-color:#72572d!important}
+.sweet-premium-admin .vip-chat-compose textarea::placeholder{color:#b8aa90!important}
+.sweet-premium-admin .media-admin-card{background:#15110d!important;border-color:#70552d!important;color:#f7eedb!important}
+.sweet-premium-admin .media-edit-panel{background:#100d09!important;border-color:#70552d!important}
+.sweet-premium-admin .modalbox,.sweet-premium-admin .modal,.sweet-premium-admin [role=dialog]{background:#15110d!important;color:#f7eedb!important;border-color:#70552d!important}
+@media(max-width:800px){
+ .sweet-premium-admin .admin-shell{grid-template-columns:176px minmax(0,1fr)!important;min-height:calc(100vh - 64px)!important}
+ .sweet-premium-admin .admin-sidebar{position:sticky!important;top:70px!important;display:flex!important;flex-direction:column!important;min-height:calc(100vh - 70px)!important;max-height:calc(100vh - 70px)!important;overflow-y:auto!important;padding:14px 8px!important;gap:10px!important}
+ .sweet-premium-admin .sidebar-brand{display:flex!important;padding:0 4px 12px!important;font-size:15px!important}
+ .sweet-premium-admin .sidebar-mark{width:30px!important;height:30px!important}
+ .sweet-premium-admin .sidebar-nav{flex-direction:column!important;align-items:stretch!important;overflow:visible!important;gap:4px!important}
+ .sweet-premium-admin .sidebar-nav button,.sweet-premium-admin .sidebar-nav a{flex:0 0 auto!important;width:100%!important;min-width:0!important;min-height:38px!important;padding:8px 7px!important;font-size:10px!important;white-space:normal!important;line-height:1.25!important}
+ .sweet-premium-admin .sidebar-footer{display:block!important;font-size:9px!important}
+ .sweet-premium-admin .admin-content{padding:10px!important;gap:10px!important}
+ .sweet-premium-admin .panel{padding:13px!important}
+ .sweet-premium-admin .statgrid{grid-template-columns:1fr!important}
+ .sweet-premium-admin .vip-chat-layout{grid-template-columns:1fr!important}
+ .sweet-premium-admin .vip-chat-users{max-height:180px!important}
+}
+@media(max-width:380px){
+ .sweet-premium-admin .admin-shell{grid-template-columns:148px minmax(0,1fr)!important}
+ .sweet-premium-admin .sidebar-brand small{font-size:7px!important;letter-spacing:.7px!important}
+ .sweet-premium-admin .admin-content{padding:7px!important}
+}
