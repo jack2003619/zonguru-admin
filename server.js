@@ -2900,6 +2900,9 @@ app.post('/api/main-admin/vip-channel/transactions/:id/reject', auth, (req, res)
 app.post('/api/vip-channel-admin/transactions/:id/approve', vipChannelAdminAuth, (req, res) => reviewVipChannelTransaction(req, res, false, 'approve'));
 app.post('/api/vip-channel-admin/transactions/:id/reject', vipChannelAdminAuth, (req, res) => reviewVipChannelTransaction(req, res, false, 'reject'));
 
+app.get('/api/main-admin/vip-channel/dashboard-summary', auth, (req, res) => vipChannelDashboardSummary(req, res, true));
+app.get('/api/vip-channel-admin/dashboard-summary', vipChannelAdminAuth, (req, res) => vipChannelDashboardSummary(req, res, false));
+
 app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
 app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) => vipChannelTransactions(req, res, false));
 
