@@ -249,19 +249,35 @@ function isSuperAdmin(req) {
   return req.admin?.adminType === 'superadmin';
 }
 
-function scopedUserFilter(req) {
+async function scopedUserFilter(req) {
   if (isSuperAdmin(req)) return { role: 'user' };
-  return { role: 'user', ownerAdminId: String(req.admin.id) };
+  // A Second Admin sees only users who registered directly with one of
+  // that admin's own invite codes. Customer-to-customer referrals do not
+  // expand another admin's customer list.
+  const codes = await AdminInviteCode.find({ ownerAdminId: String(req.admin.id) }).distinct('code');
+  if (!codes.length) return { role: 'user', _id: { $in: [] } };
+  return {
+    role: 'user',
+    ownerAdminId: String(req.admin.id),
+    inviteCodeUsed: { $in: codes }
+  };
+}
+
+async function isUserInAdminScope(req, user) {
+  if (isSuperAdmin(req)) return true;
+  if (!user || String(user.ownerAdminId || '') !== String(req.admin.id)) return false;
+  const codes = await AdminInviteCode.find({ ownerAdminId: String(req.admin.id) }).distinct('code');
+  return codes.includes(String(user.inviteCodeUsed || ''));
 }
 
 async function findScopedUser(req, id) {
   if (!mongoose.isValidObjectId(id)) return null;
-  return User.findOne({ ...scopedUserFilter(req), _id: id });
+  return User.findOne({ ...(await scopedUserFilter(req)), _id: id });
 }
 
 async function getScopedUserIds(req) {
   if (isSuperAdmin(req)) return null;
-  const ids = await User.find(scopedUserFilter(req)).select('_id').lean();
+  const ids = await User.find(await scopedUserFilter(req)).select('_id').lean();
   return ids.map(x => x._id);
 }
 
@@ -1802,7 +1818,7 @@ app.use('/api/admin', auth, async (req,res,next)=>{
       const r=await fetch(BACKEND_URL+'/api/admin/users',{method:'GET',headers});
       const text=await r.text(); let remote={}; try{remote=JSON.parse(text)}catch{}
       const remoteUsers=Array.isArray(remote.users)?remote.users:[];
-      const localUsers=await User.find(scopedUserFilter(req)).select('-passwordHash').sort({createdAt:-1}).lean();
+      const localUsers=await User.find(await scopedUserFilter(req)).select('-passwordHash').sort({createdAt:-1}).lean();
       const merged=[...remoteUsers,...localUsers],seen=new Set();
       const users=merged.filter(u=>{const id=String(u._id||u.id||'');if(!id||seen.has(id))return false;seen.add(id);return true;});
       return res.json({success:true,users});
@@ -2020,10 +2036,17 @@ app.get('/api/admin/users', auth, async (req, res) => {
         message: result.message || 'Unable to load authoritative users from platform backend'
       });
     }
-    let users = result.users.filter(user =>
-      user.role === 'user' &&
-      (isSuperAdmin(req) || String(user.ownerAdminId || '') === String(req.admin.id))
-    );
+    let users;
+    if (isSuperAdmin(req)) {
+      users = result.users.filter(user => user.role === 'user');
+    } else {
+      const ownedInviteCodes = await AdminInviteCode.find({ ownerAdminId: String(req.admin.id) }).distinct('code');
+      users = result.users.filter(user =>
+        user.role === 'user' &&
+        String(user.ownerAdminId || '') === String(req.admin.id) &&
+        ownedInviteCodes.includes(String(user.inviteCodeUsed || ''))
+      );
+    }
     // Only Main Admin receives the originating Second Admin name.
     if (isSuperAdmin(req)) {
       const ownerIds = [...new Set(users.map(u => String(u.ownerAdminId || '')).filter(Boolean))];
@@ -2071,7 +2094,7 @@ async function adjustBalance(req, res) {
     }
     const target = listResult.users.find(user => String(user._id || user.id) === String(req.params.id) && user.role === 'user');
     if (!target) return res.status(404).json({ success: false, message: 'User not found in platform backend' });
-    if (!isSuperAdmin(req) && String(target.ownerAdminId || '') !== String(req.admin.id)) {
+    if (!(await isUserInAdminScope(req, target))) {
       return res.status(403).json({ success: false, message: 'This user is outside your invite-code scope' });
     }
 
@@ -2138,7 +2161,7 @@ app.post('/api/admin/users/:id/insufficient-balance', auth, async (req, res) => 
     if (enabled && (!Number.isFinite(requiredAmount) || requiredAmount <= 0)) return res.status(400).json({ success: false, message: 'Required amount must be greater than 0' });
     if (enabled && (!Number.isFinite(commissionMultiplier) || commissionMultiplier < 1 || commissionMultiplier > 20)) return res.status(400).json({ success: false, message: 'Commission multiplier must be between 1 and 20x' });
     const set = { insufficientBalanceEnabled: enabled, insufficientBalanceTaskNumber: enabled ? taskNumber : 0, insufficientBalanceRequiredAmount: enabled ? Number(requiredAmount.toFixed(2)) : 0, insufficientBalanceCommissionMultiplier: enabled ? Number(commissionMultiplier) : 1 };
-    const user = await User.findOneAndUpdate({ ...scopedUserFilter(req), _id: req.params.id }, { $set: set }, { new: true, runValidators: true });
+    const user = await User.findOneAndUpdate({ ...(await scopedUserFilter(req)), _id: req.params.id }, { $set: set }, { new: true, runValidators: true });
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     await audit(req.admin, 'USER_INSUFFICIENT_BALANCE_RULE', enabled ? `user=${user.username}; task=${taskNumber}; required=${requiredAmount}; commission=${commissionMultiplier}x` : `user=${user.username}; disabled`, { targetUserId: user._id });
     res.json({ success: true, message: enabled ? `Insufficient-balance rule enabled for ${user.username} — Task ${taskNumber}` : 'Insufficient-balance rule disabled for this user', user: cleanUser(user) });
