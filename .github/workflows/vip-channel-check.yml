@@ -1,7 +1,7 @@
 name: VIP Channel Admin branch checks
 on:
   push:
-    branches: [feature/vip-channel-independent-admin, feature/vip-channel-gallery]
+    branches: [feature/vip-channel-independent-admin, feature/vip-channel-gallery, sweet-admin-modern-ui-redesign]
   pull_request:
     branches: [feature/vip-channel-gallery]
 jobs:
