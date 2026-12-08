@@ -350,3 +350,58 @@ body.sweet-premium-admin{background:radial-gradient(ellipse at 50% -12%,#4b361b6
  .sweet-premium-admin .sidebar-brand small{font-size:7px!important;letter-spacing:.7px!important}
  .sweet-premium-admin .admin-content{padding:7px!important}
 }
+
+
+/* Desktop/PC-only sizing for both Main Admin and Second/VIP Admin. */
+@media (min-width:1100px){
+ .sweet-premium-admin header{min-height:82px!important;padding:18px 32px!important}
+ .sweet-premium-admin .brand{font-size:20px!important}
+ .sweet-premium-admin .brand small{font-size:11px!important}
+ .sweet-premium-admin main{max-width:none!important}
+ .sweet-premium-admin .admin-shell{grid-template-columns:286px minmax(0,1fr)!important;max-width:1920px!important;min-height:calc(100vh - 82px)!important}
+ .sweet-premium-admin .admin-sidebar{top:82px!important;min-height:calc(100vh - 82px)!important;max-height:calc(100vh - 82px)!important;padding:28px 18px 20px!important;gap:22px!important}
+ .sweet-premium-admin .sidebar-brand{font-size:21px!important;padding:4px 10px 22px!important}
+ .sweet-premium-admin .sidebar-mark{width:46px!important;height:46px!important;font-size:23px!important}
+ .sweet-premium-admin .sidebar-brand small{font-size:10px!important}
+ .sweet-premium-admin .sidebar-nav{gap:8px!important}
+ .sweet-premium-admin .sidebar-nav button,.sweet-premium-admin .sidebar-nav a{min-height:52px!important;padding:13px 16px!important;font-size:14px!important;border-radius:12px!important}
+ .sweet-premium-admin .sidebar-nav button::before{font-size:18px!important;min-width:22px!important}
+ .sweet-premium-admin .sidebar-footer{font-size:12px!important;padding:16px 12px 6px!important}
+ .sweet-premium-admin .admin-content{padding:30px 38px!important;gap:22px!important}
+ .sweet-premium-admin .panel{padding:28px!important;border-radius:20px!important}
+ .sweet-premium-admin .panel h2{font-size:22px!important}
+ .sweet-premium-admin .dashboard-heading h2{font-size:24px!important}
+ .sweet-premium-admin .dashboard-heading p{font-size:14px!important}
+ .sweet-premium-admin .dashboard-role{font-size:12px!important;padding:9px 14px!important}
+ .sweet-premium-admin .statgrid{gap:16px!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))!important}
+ .sweet-premium-admin .statgrid>div,.sweet-premium-admin .statgrid .stat{padding:22px!important;font-size:14px!important}
+ .sweet-premium-admin .statgrid b{font-size:30px!important}
+ .sweet-premium-admin button{min-height:46px!important;padding:12px 18px!important;font-size:14px!important;border-radius:11px!important}
+ .sweet-premium-admin .sidebar-nav button{min-height:52px!important}
+ .sweet-premium-admin #operations,.sweet-premium-admin #logout{min-height:46px!important;padding:12px 18px!important;font-size:14px!important}
+ .sweet-premium-admin input,.sweet-premium-admin select,.sweet-premium-admin textarea{min-height:50px!important;padding:13px 15px!important;font-size:15px!important}
+ .sweet-premium-admin .field label{font-size:14px!important;margin-bottom:8px!important}
+ .sweet-premium-admin .grid{gap:18px!important}
+ .sweet-premium-admin .actions{gap:12px!important}
+ .sweet-premium-admin .tablewrap{border-radius:14px!important}
+ .sweet-premium-admin table{min-width:900px!important}
+ .sweet-premium-admin th,.sweet-premium-admin td{padding:15px 16px!important;font-size:14px!important;line-height:1.45!important}
+ .sweet-premium-admin .pill{font-size:12px!important;padding:6px 10px!important}
+ .sweet-premium-admin .notice{padding:14px 18px!important;font-size:14px!important}
+ .sweet-premium-admin .vip-chat-layout{grid-template-columns:minmax(280px,360px) minmax(0,1fr)!important;gap:18px!important}
+ .sweet-premium-admin .vip-chat-users{max-height:680px!important;padding:12px!important}
+ .sweet-premium-admin .vip-chat-user{padding:15px!important;font-size:14px!important}
+ .sweet-premium-admin .vip-chat-body{height:min(62vh,680px)!important;padding:20px!important;gap:12px!important}
+ .sweet-premium-admin .vip-chat-body .msg{font-size:16px!important;padding:13px 16px!important;max-width:min(78%,720px)!important}
+ .sweet-premium-admin .vip-chat-compose textarea{min-height:66px!important;font-size:15px!important;padding:15px!important}
+ .sweet-premium-admin .vip-chat-compose button{min-width:120px!important}
+ .sweet-premium-admin .media-admin-card{min-width:0!important}
+ .sweet-premium-admin .media-admin-card>img{height:280px!important;object-fit:cover!important}
+ .sweet-premium-admin .media-admin-card .media-edit-panel{padding:18px!important}
+ .sweet-premium-admin .media-admin-card .actions{gap:10px!important}
+}
+@media (min-width:1600px){
+ .sweet-premium-admin .admin-shell{max-width:2200px!important;grid-template-columns:310px minmax(0,1fr)!important}
+ .sweet-premium-admin .admin-content{padding:36px 48px!important}
+ .sweet-premium-admin .media-admin-card>img{height:340px!important}
+}
