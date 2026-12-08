@@ -2771,7 +2771,7 @@ async function vipChannelChatList(req, res, isMain) {
     const messageStats = ids.length ? await Message.aggregate([
       { $match: { userId: { $in: ids }, $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }] } },
       { $sort: { createdAt: -1 } },
-      { $group: { _id: '$userId', latestMessage: { $first: '$ROOT' }, unread: { $sum: { $cond: [{ $and: [{ $eq: ['$sender', 'user'] }, { $eq: ['$read', false] }] }, 1, 0] } } } }
+      { $group: { _id: '$userId', latestMessage: { $first: '$$ROOT' }, unread: { $sum: { $cond: [{ $and: [{ $eq: ['$sender', 'user'] }, { $eq: ['$read', false] }] }, 1, 0] } } } }
     ]) : [];
     const latest = new Map(), unread = new Map();
     for (const row of messageStats) {
