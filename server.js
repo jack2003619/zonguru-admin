@@ -2886,14 +2886,48 @@ async function vipChannelTransactions(req, res, isMain) {
     const ids = users.map(u => u._id);
     const transactions = ids.length ? await Transaction.find({ userId: { $in: ids } }).sort({ createdAt: -1 }).limit(5000).lean() : [];
     const names = new Map(users.map(u => [String(u._id), u]));
-    return res.json({ success: true, transactions: transactions.map(t => ({
-      ...t, username: names.get(String(t.userId))?.username || '',
-      email: names.get(String(t.userId))?.email || '',
-      vipAdmin: names.get(String(t.userId))?.vipChannelOwnerAdminUsername || ''
-    })) });
+    return res.json({ success: true, transactions: transactions.map(t => {
+      const proofImage = String(t.proofImage || t.details?.proofImage || t.details?.screenshot || t.screenshot || '');
+      const safe = { ...t };
+      delete safe.proofImage;
+      delete safe.screenshot;
+      if (safe.details && typeof safe.details === 'object') {
+        safe.details = { ...safe.details };
+        delete safe.details.proofImage;
+        delete safe.details.screenshot;
+      }
+      return {
+        ...safe, hasProof: Boolean(proofImage),
+        username: names.get(String(t.userId))?.username || '',
+        email: names.get(String(t.userId))?.email || '',
+        vipAdmin: names.get(String(t.userId))?.vipChannelOwnerAdminUsername || ''
+      };
+    }) });
   } catch (error) {
     console.error('VIP Channel transactions:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load VIP Channel transactions' });
+  }
+}
+
+async function vipChannelTransactionProof(req, res, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const transactionId = String(req.params.id || '');
+    if (!mongoose.isValidObjectId(transactionId)) return res.status(400).json({ success: false, message: 'Invalid transaction id' });
+    const tx = await Transaction.findById(transactionId).lean();
+    if (!tx || String(tx.type || '').toLowerCase() !== 'deposit') return res.status(404).json({ success: false, message: 'Deposit transaction not found' });
+    const user = await User.findOne({
+      _id: tx.userId,
+      ...(isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
+    }).select('_id username').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Deposit is outside your admin scope' });
+    const image = String(tx.proofImage || tx.details?.proofImage || tx.details?.screenshot || tx.screenshot || '');
+    if (!image) return res.status(404).json({ success: false, message: 'No payment proof image is attached to this deposit' });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, image, username: user.username || '' });
+  } catch (error) {
+    console.error('VIP Channel deposit proof:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load deposit proof image' });
   }
 }
 
@@ -2932,6 +2966,8 @@ app.post('/api/vip-channel-admin/transactions/:id/reject', vipChannelAdminAuth, 
 app.get('/api/main-admin/vip-channel/dashboard-summary', auth, (req, res) => vipChannelDashboardSummary(req, res, true));
 app.get('/api/vip-channel-admin/dashboard-summary', vipChannelAdminAuth, (req, res) => vipChannelDashboardSummary(req, res, false));
 
+app.get('/api/main-admin/vip-channel/transactions/:id/proof', auth, (req, res) => vipChannelTransactionProof(req, res, true));
+app.get('/api/vip-channel-admin/transactions/:id/proof', vipChannelAdminAuth, (req, res) => vipChannelTransactionProof(req, res, false));
 app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
 app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) => vipChannelTransactions(req, res, false));
 
