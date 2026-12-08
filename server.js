@@ -2207,18 +2207,23 @@ app.get('/api/admin/users/:id/history', auth, async (req,res)=>{
  try{
   const user=await findScopedUser(req,req.params.id);
   if(!user)return res.status(404).json({success:false,message:'User not found'});
-  const [txs,audits,activity]=await Promise.all([
+  const [txs,audits,activity,activations]=await Promise.all([
    Transaction.find({userId:user._id}).sort({createdAt:-1}).limit(500).lean(),
    Audit.find({targetUserId:user._id}).sort({createdAt:-1}).limit(500).lean(),
-   AdminActivity.find({userId:user._id,eventType:{$in:['register','login']}}).sort({createdAt:-1}).limit(500).lean()
+   AdminActivity.find({userId:user._id,eventType:{$in:['register','login']}}).sort({createdAt:-1}).limit(500).lean(),
+   VipChannelActivation.find({userId:user._id}).sort({startedAt:-1,createdAt:-1}).limit(500).lean()
   ]);
-  const history=[...txs.map(t=>({createdAt:t.createdAt,type:t.type,amount:t.amount,status:t.status,note:t.note||''})),...audits.map(x=>({createdAt:x.createdAt,type:x.action,amount:0,status:'audit',details:x.details||''}))].sort((x,y)=>new Date(y.createdAt)-new Date(x.createdAt));
+  const normalizedTxs=txs.map(t=>({createdAt:t.createdAt,type:String(t.type||''),amount:Number(t.amount||t.amountUSDT||0),status:t.status||'',note:t.note||t.rejectionReason||'',details:t.details||null}));
+  const deposits=normalizedTxs.filter(t=>/deposit/i.test(t.type));
+  const withdrawals=normalizedTxs.filter(t=>/withdraw/i.test(t.type));
+  const activationHistory=activations.map(a=>({createdAt:a.startedAt||a.createdAt||a.completedAt||null,orderNumber:a.orderNumber||'',amount:Number(a.amountUSDT||a.amount||0),profit:Number(a.profitUSDT||a.profit||0),profitRate:Number(a.profitRate||0),status:a.status||'',completedAt:a.completedAt||a.completesAt||null}));
+  const history=[...normalizedTxs,...audits.map(x=>({createdAt:x.createdAt,type:x.action,amount:0,status:'audit',details:x.details||''}))].sort((x,y)=>new Date(y.createdAt)-new Date(x.createdAt));
   const registrations=activity.filter(x=>x.eventType==='register').sort((x,y)=>new Date(x.createdAt)-new Date(y.createdAt));
   const logins=activity.filter(x=>x.eventType==='login');
   const latestLogin=logins[0]||null;
   const registration=registrations[0]||null;
   res.set('Cache-Control','no-store');
-  res.json({success:true,user:{id:user._id,username:user.username,balance:Number(user.balance||0)},history,
+  res.json({success:true,user:{id:user._id,username:user.username,balance:Number(user.balance||0)},history,deposits,withdrawals,activations:activationHistory,
    accessInfo:{register:{date:registration?.createdAt||null,ip:registration?.ip||null,device:registration?.device||null},
     latestLogin:latestLogin?{date:latestLogin.createdAt,ip:latestLogin.ip||null,device:latestLogin.device||null}:null,
     loginHistory:logins.map(x=>({date:x.createdAt,ip:x.ip||null,device:x.device||null}))}});
