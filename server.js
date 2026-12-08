@@ -107,6 +107,9 @@ const adminAccountSchema = new mongoose.Schema({
   role: { type: String, default: 'admin' },
   adminType: { type: String, enum: ['second_admin'], default: 'second_admin' },
   active: { type: Boolean, default: true },
+  createdByAdminId: { type: String, default: '' },
+  createdByUsername: { type: String, default: '' },
+  permissionsProfile: { type: String, default: 'vip_admin_full' },
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'admin_accounts', strict: false });
 
@@ -408,8 +411,9 @@ app.get('/api/admin/me', auth, async (req, res) => {
       username: req.admin.username,
       role: req.admin.role,
       adminType,
-      roleLabel: isMainAdmin ? 'Main Admin' : 'Second Admin',
-      displayName: isMainAdmin ? 'Owner' : String(req.admin.username || 'Second Admin')
+      roleLabel: isMainAdmin ? 'Main Admin' : 'VIP Admin',
+      displayName: isMainAdmin ? 'Owner' : String(req.admin.username || 'VIP Admin'),
+      permissionsProfile: isMainAdmin ? 'owner_full' : 'vip_admin_full'
     }
   });
 });
@@ -434,7 +438,10 @@ app.post('/api/admin/second-admins', auth, async (req, res) => {
       passwordHash: await hashPassword(password),
       role: 'admin',
       adminType: 'second_admin',
-      active: true
+      active: true,
+      createdByAdminId: String(req.admin.id),
+      createdByUsername: String(req.admin.username || ADMIN_USERNAME),
+      permissionsProfile: 'vip_admin_full'
     });
     await audit(req.admin, 'SECOND_ADMIN_CREATE', `Created second admin ${username}`);
     res.status(201).json({
