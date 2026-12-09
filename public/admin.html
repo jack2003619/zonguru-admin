@@ -1033,6 +1033,16 @@ async function saveVipChannelItem(){
  if(currentAdmin?.adminType!=='superadmin')return;
  const type=$('vipChannelType').value,title=$('vipChannelTitle').value.trim(),caption=$('vipChannelCaption').value.trim(),sortOrder=Number($('vipChannelSortOrder').value||0),videoUrl=$('vipChannelVideoUrl').value.trim();
  if(!title)return msg('vipChannelMsg','Enter a title.');
+ // The file picker may finish selecting before the async preview/compression finishes.
+ // Read the selected file here as a fallback so Save never races the preview handler.
+ const selectedFile=$('vipChannelImageInput')?.files?.[0];
+ if(selectedFile&&!vipChannelImageData){
+  const saveButton=document.querySelector('button[onclick="saveVipChannelItem()"]');
+  if(saveButton){saveButton.disabled=true;saveButton.textContent='Preparing image…';}
+  try{vipChannelImageData=await compressVipChannelImage(selectedFile);$('vipChannelImagePreview').src=vipChannelImageData;$('vipChannelImagePreview').style.display='block';}
+  catch(e){msg('vipChannelMsg',e.message||'Unable to process selected image.');return;}
+  finally{if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Content';}}
+ }
  if(!vipChannelImageData)return msg('vipChannelMsg','Choose a cover image first.');
  if(type==='video'){try{const u=new URL(videoUrl);if(u.protocol!=='https:'||u.username||u.password)throw Error();}catch{return msg('vipChannelMsg','Enter a valid public HTTPS video URL.');}}
  const payload={type,title,caption,image:vipChannelImageData,videoUrl:type==='video'?videoUrl:'',sortOrder,active:$('vipChannelActive').checked};
