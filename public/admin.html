@@ -414,12 +414,12 @@ body{min-width:320px}
 <h3>VIP Channel Content</h3>
 <div class="notice">Main Admin only. Add and manage the banner, entrance tiles and gallery images shown on the VIP Channel Girl page. Images are compressed in your browser before upload; up to 24 images are supported.</div>
 <div class="grid">
-  <div class="field"><label for="vipChannelType">Content type</label><select id="vipChannelType" onchange="toggleVipChannelVideoField()"><option value="banner">Top banner</option><option value="entry">Entrance tile</option><option value="gallery">Gallery image</option><option value="video">Video</option></select></div>
+  <div class="field"><label for="vipChannelType">Content type</label><select id="vipChannelType" onchange="toggleVipChannelVideoField()"><option value="banner">Top banner</option><option value="entry">Entrance tile</option><option value="gallery">Gallery image</option><option value="hot">Hot Profile</option><option value="video">Video</option></select></div>
   <div class="field"><label for="vipChannelTitle">Title</label><input id="vipChannelTitle" maxlength="120" placeholder="Enter a title"></div>
   <div class="field"><label for="vipChannelCaption">Caption / description</label><input id="vipChannelCaption" maxlength="240" placeholder="Optional short description"></div>
   <div class="field"><label for="vipChannelSortOrder">Display order</label><input id="vipChannelSortOrder" type="number" min="0" max="9999" step="1" value="0"></div>
   <div class="field" id="vipChannelVideoField" style="display:none"><label for="vipChannelVideoUrl">Public video URL (HTTPS)</label><input id="vipChannelVideoUrl" type="url" maxlength="2048" placeholder="https://..."></div><div class="field"><label for="vipChannelImageInput">Image / video cover (PNG, JPG or WEBP)</label><input id="vipChannelImageInput" type="file" accept="image/png,image/jpeg,image/webp" onchange="previewVipChannelImage()"><img id="vipChannelImagePreview" alt="VIP Channel media cover preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;margin-top:8px;border-radius:10px;background:#111"></div>
-  <div class="field"><label><input id="vipChannelActive" type="checkbox" checked> Active / visible on platform</label></div>
+  <div class="field" id="vipHotPhotosField" style="display:none;grid-column:1/-1"><label for="vipHotPhotosInput">Hot Profile Photos (choose 1–4 photos)</label><input id="vipHotPhotosInput" type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="previewVipHotPhotos()"><div id="vipHotPhotosPreview" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px"></div><small class="muted">Users can scroll down to view each profile photo.</small></div><div id="vipHotProfileFields" class="grid" style="display:none;grid-column:1/-1"><div class="field"><label>Profile name</label><input id="vipHotName" maxlength="80"></div><div class="field"><label>Age</label><input id="vipHotAge" maxlength="20" placeholder="21+"></div><div class="field"><label>Height</label><input id="vipHotHeight" maxlength="20" placeholder="165 cm"></div><div class="field"><label>Weight</label><input id="vipHotWeight" maxlength="20" placeholder="48 kg"></div><div class="field"><label>Bust / Size</label><input id="vipHotBust" maxlength="20"></div><div class="field"><label>Area / City</label><input id="vipHotArea" maxlength="80" placeholder="Seoul"></div><div class="field"><label>Smoking</label><select id="vipHotSmoking"><option>Not specified</option><option>No</option><option>Yes</option></select></div><div class="field"><label>Tattoo</label><select id="vipHotTattoo"><option>Not specified</option><option>No</option><option>Yes</option></select></div><div class="field"><label>Waxing</label><select id="vipHotWaxing"><option>Not specified</option><option>No</option><option>Yes</option></select></div><div class="field"><label>Availability</label><input id="vipHotAvailability" maxlength="100"></div><div class="field" style="grid-column:1/-1"><label>Profile description</label><textarea id="vipHotDescription" maxlength="1000" rows="3"></textarea></div></div><div class="field"><label><input id="vipChannelActive" type="checkbox" checked> Active / visible on platform</label></div>
 </div>
 <div class="actions"><button class="primary" type="button" onclick="saveVipChannelItem()">Save Content</button><button class="secondary" type="button" onclick="clearVipChannelForm()">Clear Form</button><button class="secondary" type="button" onclick="loadVipChannelAdmin()">Refresh List</button></div>
 <div id="vipChannelMsg"></div>
@@ -967,7 +967,8 @@ async function resetTask(){if(!selected||!confirm('Reset task progress to 0? Old
 async function loadDepositAddresses(){if(!currentAdmin)return;try{const d=await api('/api/admin/deposit-addresses');const a=d.addresses||{};$('addrUsdtTrc20').value=a['USDT-TRC20']||'';$('addrUsdtErc20').value=a['USDT-ERC20']||'';$('addrEthErc20').value=a['ETH-ERC20']||'';$('addrBtc').value=a['BTC-BTC']||'';}catch(e){msg('platformMsg',e.message)}}
 let eventImageData='';
 
-let vipChannelImageData='',vipChannelItems=[],editingVipChannelId='';
+let vipChannelImageData='',vipChannelItems=[],editingVipChannelId='',vipHotPhotoData=[];
+async function previewVipHotPhotos(){const input=$('vipHotPhotosInput'),files=Array.from(input?.files||[]);if(!files.length){vipHotPhotoData=[];$('vipHotPhotosPreview').innerHTML='';return;}if(files.length>4){input.value='';vipHotPhotoData=[];$('vipHotPhotosPreview').innerHTML='';return msg('vipChannelMsg','Choose no more than 4 photos per profile.');}try{const converted=[];for(const file of files)converted.push(await compressVipChannelImage(file));vipHotPhotoData=converted;$('vipHotPhotosPreview').innerHTML=converted.map((src,i)=>'<img src="'+src+'" alt="Profile photo '+(i+1)+'" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;border:1px solid #e6a0b2">').join('');msg('vipChannelMsg',converted.length+' profile photos ready.',true);}catch(e){vipHotPhotoData=[];input.value='';$('vipHotPhotosPreview').innerHTML='';msg('vipChannelMsg',e.message||'Unable to process profile photos.');}}
 function compressVipChannelImage(file){
  return new Promise((resolve,reject)=>{
   if(!file||!/^image\/(png|jpeg|webp)$/i.test(file.type))return reject(Error('Choose a PNG, JPG or WEBP image.'));
@@ -1003,11 +1004,12 @@ async function previewVipChannelImage(){
  }catch(e){vipChannelImageData='';input.value='';$('vipChannelImagePreview').removeAttribute('src');$('vipChannelImagePreview').style.display='none';msg('vipChannelMsg',e.message||'Image could not be processed.');}
 }
 function toggleVipChannelVideoField(){
- const field=$('vipChannelVideoField');
- if(field)field.style.display=$('vipChannelType').value==='video'?'block':'none';
+ const type=$('vipChannelType').value,field=$('vipChannelVideoField');
+ if(field)field.style.display=type==='video'?'block':'none';
+ const hot=type==='hot';if($('vipHotPhotosField'))$('vipHotPhotosField').style.display=hot?'block':'none';if($('vipHotProfileFields'))$('vipHotProfileFields').style.display=hot?'grid':'none';
 }
 function clearVipChannelForm(){
- editingVipChannelId='';vipChannelImageData='';$('vipChannelType').value='banner';$('vipChannelTitle').value='';$('vipChannelCaption').value='';$('vipChannelSortOrder').value='0';$('vipChannelActive').checked=true;$('vipChannelVideoUrl').value='';$('vipChannelImageInput').value='';$('vipChannelImagePreview').removeAttribute('src');$('vipChannelImagePreview').style.display='none';toggleVipChannelVideoField();
+ editingVipChannelId='';vipChannelImageData='';vipHotPhotoData=[];$('vipChannelType').value='banner';$('vipChannelTitle').value='';$('vipChannelCaption').value='';$('vipChannelSortOrder').value='0';$('vipChannelActive').checked=true;$('vipChannelVideoUrl').value='';$('vipChannelImageInput').value='';$('vipChannelImagePreview').removeAttribute('src');$('vipChannelImagePreview').style.display='none';$('vipHotPhotosInput').value='';$('vipHotPhotosPreview').innerHTML='';['vipHotName','vipHotAge','vipHotHeight','vipHotWeight','vipHotBust','vipHotArea','vipHotAvailability','vipHotDescription'].forEach(id=>$(id).value='');['vipHotSmoking','vipHotTattoo','vipHotWaxing'].forEach(id=>$(id).value='Not specified');toggleVipChannelVideoField();
 }
 async function loadVipChannelAdmin(){
  if(currentAdmin?.adminType!=='superadmin')return;
@@ -1025,7 +1027,7 @@ async function loadVipChannelAdmin(){
 }
 function editVipChannelItem(id){
  const item=vipChannelItems.find(x=>String(x.id)===String(id));if(!item)return;
- editingVipChannelId=String(item.id);$('vipChannelType').value=item.type;$('vipChannelTitle').value=item.title||'';$('vipChannelCaption').value=item.caption||'';$('vipChannelSortOrder').value=Number(item.sortOrder||0);$('vipChannelActive').checked=item.active!==false;$('vipChannelVideoUrl').value=item.videoUrl||'';toggleVipChannelVideoField();vipChannelImageData=item.image||'';$('vipChannelImageInput').value='';
+ editingVipChannelId=String(item.id);$('vipChannelType').value=item.type;$('vipChannelTitle').value=item.title||'';$('vipChannelCaption').value=item.caption||'';$('vipChannelSortOrder').value=Number(item.sortOrder||0);$('vipChannelActive').checked=item.active!==false;$('vipChannelVideoUrl').value=item.videoUrl||'';toggleVipChannelVideoField();vipChannelImageData=item.image||'';vipHotPhotoData=[];$('vipHotPhotosInput').value='';$('vipHotPhotosPreview').innerHTML='<div class="muted">Saved photos: '+Number(item.photoCount||0)+'. Upload 1–4 photos to replace them.</div>';const p=item.profile||{};[['vipHotName','name'],['vipHotAge','age'],['vipHotHeight','height'],['vipHotWeight','weight'],['vipHotBust','bust'],['vipHotArea','area'],['vipHotAvailability','availability'],['vipHotDescription','description']].forEach(([id,key])=>$(id).value=p[key]||'');[['vipHotSmoking','smoking'],['vipHotTattoo','tattoo'],['vipHotWaxing','waxing']].forEach(([id,key])=>$(id).value=p[key]||'Not specified');$('vipChannelImageInput').value='';
  if(vipChannelImageData){$('vipChannelImagePreview').src=vipChannelImageData;$('vipChannelImagePreview').style.display='block';}else{$('vipChannelImagePreview').removeAttribute('src');$('vipChannelImagePreview').style.display='none';}
  msg('vipChannelMsg','Editing: '+(item.title||item.type),true);window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -1033,9 +1035,10 @@ async function saveVipChannelItem(){
  if(currentAdmin?.adminType!=='superadmin')return;
  const type=$('vipChannelType').value,title=$('vipChannelTitle').value.trim(),caption=$('vipChannelCaption').value.trim(),sortOrder=Number($('vipChannelSortOrder').value||0),videoUrl=$('vipChannelVideoUrl').value.trim();
  if(!title)return msg('vipChannelMsg','Enter a title.');
- if(!vipChannelImageData)return msg('vipChannelMsg','Choose a cover image first.');
+ if(type==='hot'){if(!$('vipHotName').value.trim())return msg('vipChannelMsg','Enter the Hot profile name.');if(!vipHotPhotoData.length&&!editingVipChannelId)return msg('vipChannelMsg','Choose 1–4 profile photos.');if(vipHotPhotoData.length)vipChannelImageData=vipHotPhotoData[0];}else if(!vipChannelImageData)return msg('vipChannelMsg','Choose a cover image first.');
  if(type==='video'){try{const u=new URL(videoUrl);if(u.protocol!=='https:'||u.username||u.password)throw Error();}catch{return msg('vipChannelMsg','Enter a valid public HTTPS video URL.');}}
- const payload={type,title,caption,image:vipChannelImageData,videoUrl:type==='video'?videoUrl:'',sortOrder,active:$('vipChannelActive').checked};
+ const profile=type==='hot'?{name:$('vipHotName').value.trim(),age:$('vipHotAge').value.trim(),height:$('vipHotHeight').value.trim(),weight:$('vipHotWeight').value.trim(),bust:$('vipHotBust').value.trim(),area:$('vipHotArea').value.trim(),smoking:$('vipHotSmoking').value,tattoo:$('vipHotTattoo').value,waxing:$('vipHotWaxing').value,availability:$('vipHotAvailability').value.trim(),description:$('vipHotDescription').value.trim()}:undefined;
+ const payload={type,title,caption,image:vipChannelImageData,photos:type==='hot'?(vipHotPhotoData.length?vipHotPhotoData:undefined):[],profile,videoUrl:type==='video'?videoUrl:'',sortOrder,active:$('vipChannelActive').checked};
  try{
   const path=editingVipChannelId?'/api/admin/vip-channel/items/'+encodeURIComponent(editingVipChannelId):'/api/admin/vip-channel/items';
   await api(path,{method:editingVipChannelId?'PUT':'POST',body:JSON.stringify(payload)});
