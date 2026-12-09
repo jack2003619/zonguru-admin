@@ -996,9 +996,12 @@ function compressVipChannelImage(file){
 }
 async function previewVipChannelImage(){
  const input=$('vipChannelImageInput'),file=input?.files?.[0];if(!file)return;
+ // Clear any previous image immediately; the newly selected file must win.
+ vipChannelImageData='';
  try{
-  vipChannelImageData=await compressVipChannelImage(file);
-  $('vipChannelImagePreview').src=vipChannelImageData;$('vipChannelImagePreview').style.display='block';
+  const data=await compressVipChannelImage(file);
+  vipChannelImageData=data;
+  $('vipChannelImagePreview').src=data;$('vipChannelImagePreview').style.display='block';
   msg('vipChannelMsg','Image ready. It was compressed for safe storage.',true);
  }catch(e){vipChannelImageData='';input.value='';$('vipChannelImagePreview').removeAttribute('src');$('vipChannelImagePreview').style.display='none';msg('vipChannelMsg',e.message||'Image could not be processed.');}
 }
@@ -1027,13 +1030,34 @@ async function saveVipChannelItem(){
  if(currentAdmin?.adminType!=='superadmin')return;
  const title=$('vipChannelTitle').value.trim(),caption=$('vipChannelCaption').value.trim(),sortOrder=Number($('vipChannelSortOrder').value||0);
  if(!title)return msg('vipChannelMsg','Enter a title.');
- if(!vipChannelImageData)return msg('vipChannelMsg','Choose an image first.');
- const payload={type:$('vipChannelType').value,title,caption,image:vipChannelImageData,sortOrder,active:$('vipChannelActive').checked};
+ const input=$('vipChannelImageInput'),selectedFile=input?.files?.[0];
+ const saveButton=document.querySelector('button[onclick="saveVipChannelItem()"]');
+ let imageToSave=vipChannelImageData;
+ // Always process the currently selected file here. The onchange preview is async,
+ // so clicking Save immediately after choosing a file must not use empty/stale data.
+ if(selectedFile){
+  if(saveButton){saveButton.disabled=true;saveButton.textContent='Preparing image…';}
+  msg('vipChannelMsg','Preparing selected image…');
+  try{
+   imageToSave=await compressVipChannelImage(selectedFile);
+   vipChannelImageData=imageToSave;
+   $('vipChannelImagePreview').src=imageToSave;$('vipChannelImagePreview').style.display='block';
+  }catch(e){
+   msg('vipChannelMsg',e.message||'Unable to process selected image.');
+   return;
+  }finally{
+   if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Image';}
+  }
+ }
+ if(!imageToSave)return msg('vipChannelMsg','Choose an image first.');
+ const payload={type:$('vipChannelType').value,title,caption,image:imageToSave,sortOrder,active:$('vipChannelActive').checked};
  try{
+  if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving…';}
   const path=editingVipChannelId?'/api/admin/vip-channel/items/'+encodeURIComponent(editingVipChannelId):'/api/admin/vip-channel/items';
   await api(path,{method:editingVipChannelId?'PUT':'POST',body:JSON.stringify(payload)});
   msg('vipChannelMsg','VIP Channel image saved successfully.',true);clearVipChannelForm();await loadVipChannelAdmin();
  }catch(e){msg('vipChannelMsg',e.message||'Unable to save VIP Channel image.');}
+ finally{if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Image';}}
 }
 async function deleteVipChannelItem(id){
  const item=vipChannelItems.find(x=>String(x.id)===String(id));if(!item)return;
