@@ -347,7 +347,7 @@ body{min-width:320px}
   <div class="field"><label for="vipChannelMediaCaption">Caption</label><input id="vipChannelMediaCaption" maxlength="240" placeholder="Short caption"></div>
   <div class="field"><label for="vipChannelMediaSort">Sort Order</label><input id="vipChannelMediaSort" type="number" min="0" max="9999" step="1" value="0"></div>
  </div>
- <div class="field"><label for="vipChannelMediaFile">Image (PNG, JPG, WEBP or GIF; up to 9 MB)</label><input id="vipChannelMediaFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="readVipChannelMediaImage(this)"></div>
+ <div class="field"><label for="vipChannelMediaFile">Image (PNG, JPG, WEBP or GIF; up to 9 MB)</label><input id="vipChannelMediaFile" type="file" accept="image/*" onchange="readVipChannelMediaImage(this)"></div>
  <div id="vipChannelMediaPreview" style="display:none;margin:10px 0"><img id="vipChannelMediaPreviewImage" alt="VIP Channel preview" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;border:1px solid #ddd"></div>
  <label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input id="vipChannelMediaActive" type="checkbox" checked> Active / Visible</label>
  <div class="actions"><button class="primary" type="button" onclick="saveVipChannelMedia()">Save Image</button><button class="secondary" type="button" onclick="resetVipChannelMediaForm()">Cancel</button><button class="secondary" type="button" onclick="loadVipChannelAdmin()">Refresh</button></div>
@@ -730,14 +730,14 @@ function resetVipChannelMediaForm(){
  $('vipChannelMediaFile').value='';$('vipChannelMediaPreview').style.display='none';$('vipChannelMediaPreviewImage').removeAttribute('src');
  $('vipChannelMediaFormTitle').textContent='Add VIP Channel Image';
 }
-function readVipChannelMediaImage(input){
+async function readVipChannelMediaImage(input){
  const file=input.files&&input.files[0];if(!file)return;
- if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)){input.value='';msg('vipChannelAdminMsg','Choose a PNG, JPG, WEBP or GIF image.');return;}
- if(file.size>9*1024*1024){input.value='';vipChannelAdminImageData='';msg('vipChannelAdminMsg','Image must be no larger than 9 MB.');return;}
- const reader=new FileReader();
- reader.onload=()=>{vipChannelAdminImageData=String(reader.result||'');$('vipChannelMediaPreviewImage').src=vipChannelAdminImageData;$('vipChannelMediaPreview').style.display='block';};
- reader.onerror=()=>msg('vipChannelAdminMsg','Unable to read the selected image.');
- reader.readAsDataURL(file);
+ if(!file.type||!file.type.startsWith('image/')){vipChannelAdminImageData='';msg('vipChannelAdminMsg','Please select a valid image file.');return;}
+ if(file.size>9*1024*1024){vipChannelAdminImageData='';msg('vipChannelAdminMsg','Image must be no larger than 9 MB.');return;}
+ try{
+  vipChannelAdminImageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Unable to read the selected image.'));reader.readAsDataURL(file);});
+  $('vipChannelMediaPreviewImage').src=vipChannelAdminImageData;$('vipChannelMediaPreview').style.display='block';msg('vipChannelAdminMsg','Image selected successfully.',true);
+ }catch(e){vipChannelAdminImageData='';msg('vipChannelAdminMsg',e.message||'Unable to read the selected image.');}
 }
 async function loadVipChannelAdmin(){
  try{
@@ -767,7 +767,15 @@ async function saveVipChannelProfitRate(){
 async function saveVipChannelMedia(){
  try{
   const title=$('vipChannelMediaTitle').value.trim(),caption=$('vipChannelMediaCaption').value.trim();
-  const sortOrder=Number($('vipChannelMediaSort').value),image=vipChannelAdminImageData;
+  const sortOrder=Number($('vipChannelMediaSort').value);
+  const input=$('vipChannelMediaFile'),file=input&&input.files&&input.files[0];
+  let image=vipChannelAdminImageData;
+  if(file){
+   if(!file.type||!file.type.startsWith('image/'))throw Error('Please select a valid image file.');
+   if(file.size>9*1024*1024)throw Error('Image must be no larger than 9 MB.');
+   image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Unable to read the selected image.'));reader.readAsDataURL(file);});
+   vipChannelAdminImageData=image;
+  }
   if(!title)throw Error('Enter an image title.');
   if(!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999)throw Error('Sort order must be from 0 to 9999.');
   if(!image)throw Error('Choose an image before saving.');
