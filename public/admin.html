@@ -418,7 +418,7 @@ body{min-width:320px}
   <div class="field"><label for="vipChannelTitle">Title</label><input id="vipChannelTitle" maxlength="120" placeholder="Enter a title"></div>
   <div class="field"><label for="vipChannelCaption">Caption / description</label><input id="vipChannelCaption" maxlength="240" placeholder="Optional short description"></div>
   <div class="field"><label for="vipChannelSortOrder">Display order</label><input id="vipChannelSortOrder" type="number" min="0" max="9999" step="1" value="0"></div>
-  <div class="field"><label for="vipChannelImageInput">Image (PNG, JPG or WEBP)</label><input id="vipChannelImageInput" type="file" accept="image/png,image/jpeg,image/webp" onchange="previewVipChannelImage()"><img id="vipChannelImagePreview" alt="VIP Channel image preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;margin-top:8px;border-radius:10px;background:#111"></div>
+  <div class="field"><label for="vipChannelImageInput">Image (PNG, JPG or WEBP)</label><input id="vipChannelImageInput" type="file" accept="image/*" onchange="previewVipChannelImage()"><img id="vipChannelImagePreview" alt="VIP Channel image preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;margin-top:8px;border-radius:10px;background:#111"></div>
   <div class="field"><label><input id="vipChannelActive" type="checkbox" checked> Active / visible on platform</label></div>
 </div>
 <div class="actions"><button class="primary" type="button" onclick="saveVipChannelItem()">Save Image</button><button class="secondary" type="button" onclick="clearVipChannelForm()">Clear Form</button><button class="secondary" type="button" onclick="loadVipChannelAdmin()">Refresh List</button></div>
@@ -970,7 +970,7 @@ let eventImageData='';
 let vipChannelImageData='',vipChannelItems=[],editingVipChannelId='';
 function compressVipChannelImage(file){
  return new Promise((resolve,reject)=>{
-  if(!file||!/^image\/(png|jpeg|webp)$/i.test(file.type))return reject(Error('Choose a PNG, JPG or WEBP image.'));
+  if(!file)return reject(Error('Choose an image first.'));
   const reader=new FileReader();
   reader.onerror=()=>reject(Error('Unable to read image.'));
   reader.onload=()=>{
