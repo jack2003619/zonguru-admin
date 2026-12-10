@@ -96,6 +96,9 @@ const auditSchema = new mongoose.Schema({
 }, { collection: 'admin_audits', strict: false });
 
 const User = mongoose.model('AdminUser', userSchema);
+userSchema.index({ vipChannelPublicId: 1 }, { unique: true, partialFilterExpression: { vipChannelPublicId: { $type: 'number' } } });
+const vipChannelUserIdCounterSchema = new mongoose.Schema({ key: { type: String, unique: true }, value: { type: Number, default: 100010 } }, { collection: 'vip_channel_user_id_counters' });
+const VipChannelUserIdCounter = mongoose.model('VipChannelUserIdCounter', vipChannelUserIdCounterSchema);
 const Product = mongoose.model('AdminProduct', productSchema);
 const Transaction = mongoose.model('AdminTransaction', txSchema);
 const Message = mongoose.model('AdminMessage', msgSchema, 'messages');
@@ -636,8 +639,9 @@ app.post('/api/vip-channel-admin/users/:id/withdrawal-password', vipChannelAdmin
 
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
+    await ensureVipChannelPublicIds({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id });
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-       .select('username email phone currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt')
+       .select('username email phone vipChannelPublicId currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt')
       .sort({ createdAt: -1 }).limit(1000).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
@@ -909,7 +913,8 @@ app.patch('/api/main-admin/vip-channel/admins/:id', auth, async (req, res) => {
 app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
-    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone currency balances balance frozenAmount creditPoints totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended bankAccounts createdAt').sort({ createdAt: -1 }).lean();
+    await ensureVipChannelPublicIds(vipChannelUserFilterForMain());
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone vipChannelPublicId currency balances balance frozenAmount creditPoints totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended bankAccounts createdAt').sort({ createdAt: -1 }).lean();
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, users });
   } catch (error) {
@@ -2759,9 +2764,27 @@ async function vipChannelSetProfitRate(req, res, userId, isMain) {
 app.post('/api/main-admin/vip-channel/users/:id/profit-rate', auth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, true));
 app.post('/api/vip-channel-admin/users/:id/profit-rate', vipChannelAdminAuth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, false));
 
+let vipChannelPublicIdAssignment = null;
+async function ensureVipChannelPublicIds(filter) {
+  if (vipChannelPublicIdAssignment) { await vipChannelPublicIdAssignment; return; }
+  vipChannelPublicIdAssignment = (async () => {
+    const scope = filter || vipChannelUserFilterForMain();
+    const latest = await User.findOne({ ...scope, vipChannelPublicId: { $type: 'number' } }).sort({ vipChannelPublicId: -1 }).select('vipChannelPublicId').lean();
+    const currentMax = Math.max(100010, Number(latest?.vipChannelPublicId || 100010));
+    await VipChannelUserIdCounter.updateOne({ key: 'vip-channel-user' }, { $max: { value: currentMax } }, { upsert: true });
+    const missing = await User.find({ ...scope, $or: [{ vipChannelPublicId: { $exists: false } }, { vipChannelPublicId: null }] }).select('_id').sort({ createdAt: 1, _id: 1 }).lean();
+    for (const row of missing) {
+      const counter = await VipChannelUserIdCounter.findOneAndUpdate({ key: 'vip-channel-user' }, { $inc: { value: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true });
+      await User.updateOne({ _id: row._id, ...scope, $or: [{ vipChannelPublicId: { $exists: false } }, { vipChannelPublicId: null }] }, { $set: { vipChannelPublicId: Number(counter.value) } });
+    }
+  })();
+  try { await vipChannelPublicIdAssignment; }
+  finally { vipChannelPublicIdAssignment = null; }
+}
 async function vipChannelListUsers(isMain, req) {
   const filter = isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
-  return User.find(filter).select('_id username email phone vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelProfitRate createdAt').sort({ createdAt: -1 }).lean();
+  await ensureVipChannelPublicIds(filter);
+  return User.find(filter).select('_id username email phone vipChannelPublicId vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelProfitRate createdAt').sort({ createdAt: -1 }).lean();
 }
 async function vipChannelChatList(req, res, isMain) {
   try {
@@ -2900,6 +2923,8 @@ async function vipChannelTransactions(req, res, isMain) {
         ...safe, hasProof: Boolean(proofImage),
         username: names.get(String(t.userId))?.username || '',
         email: names.get(String(t.userId))?.email || '',
+        phone: names.get(String(t.userId))?.phone || '',
+        userPublicId: names.get(String(t.userId))?.vipChannelPublicId || '',
         vipAdmin: names.get(String(t.userId))?.vipChannelOwnerAdminUsername || ''
       };
     }) });
