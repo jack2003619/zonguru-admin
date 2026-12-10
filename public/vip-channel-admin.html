@@ -74,7 +74,7 @@ button{border:1px solid #39465b;border-radius:9px;padding:10px 14px;background:#
 <label>Choose where these images should appear</label>
 <select id="hotUploadTarget"><option value="inside" selected>Inside profile · add gallery photos</option><option value="cover">Hot Page · profile cover image</option></select>
 <div id="hotCoverUploadField" style="display:none;margin-top:12px"><label>Profile card cover image</label><small class="muted">Replaces only the Hot Page card image. Existing inside photos are kept.</small><input id="hotProfileCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
-<div id="hotInsideUploadField" style="display:block;margin-top:12px"><label>Inside profile photos</label><small class="muted">Adds photos shown after the user taps the profile card. The cover image will not change. Upload multiple images at once (max 9 MB each).</small><input id="vipMediaFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></div>
+<div id="hotInsideUploadField" style="display:block;margin-top:12px"><label>Inside profile photos</label><small class="muted">Adds photos shown after the user taps the profile card. The cover image will not change. Upload multiple images at once (max 9 MB each).</small><input id="hotInsideMediaFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></div>
 <label style="display:block;margin-top:12px"><input id="hotReplaceExisting" type="checkbox"> Replace existing images in this target only (otherwise append inside photos)</label>
 </div>
 <div class="field"><label>Sort order</label><input id="vipMediaSort" type="number" min="0" max="9999" value="0"></div>
@@ -431,7 +431,7 @@ function normalizeVipVideoUrl(value){
   return url.href;
  }catch(error){throw new Error('Enter a valid HTTPS video URL, or paste the iframe embed code from the video provider.');}
 }
-function updateHotUploadTarget(){const target=$('hotUploadTarget')?.value||'inside';$('hotCoverUploadField').style.display=target==='cover'?'block':'none';$('hotInsideUploadField').style.display=target==='inside'?'block':'none';$('hotProfileCoverFile').disabled=target!=='cover';$('vipMediaFile').disabled=target!=='inside';$('vipMediaFile').multiple=target==='inside';$('hotReplaceExisting').parentElement.style.display=target==='inside'?'block':'none';}
+function updateHotUploadTarget(){const target=$('hotUploadTarget')?.value||'inside';$('hotCoverUploadField').style.display=target==='cover'?'block':'none';$('hotInsideUploadField').style.display=target==='inside'?'block':'none';$('hotProfileCoverFile').disabled=target!=='cover';$('hotInsideMediaFile').disabled=target!=='inside';$('hotInsideMediaFile').multiple=target==='inside';$('hotReplaceExisting').parentElement.style.display=target==='inside'?'block':'none';}
 $('hotUploadTarget').addEventListener('change',updateHotUploadTarget);
 $('vipMediaType').addEventListener('change',()=>{const hot=$('vipMediaType').value==='hot';$('hotSlotField').style.display=hot?'block':'none';$('hotPhotoHint').style.display=hot?'block':'none';$('vipMediaGeneralFileField').style.display=hot?'none':'block';$('vipMediaFile').multiple=!hot;$('vipMediaTitleField').style.display='block';$('vipMediaTitleLabel').textContent=hot?'Profile title (optional)':'Title';$('vipMediaTitle').placeholder=hot?'Leave blank if no title is needed':'Enter title';$('vipMediaCaptionField').style.display=hot?'none':'block';if(hot)updateHotUploadTarget();});
 async function saveVipMedia(){
@@ -454,7 +454,7 @@ async function saveVipMedia(){
     $('hotProfileCoverFile').value='';
     notice('vipMediaMsg','Profile cover updated. Existing inside photos were kept.','ok');
    }else{
-    const files=Array.from($('vipMediaFile').files||[]);
+    const files=Array.from($('hotInsideMediaFile').files||[]);
     if(!files.length)throw new Error('Choose at least one inside profile photo.');
     if(files.some(f=>f.size>9*1024*1024))throw new Error('Each image must be no larger than 9 MB.');
     const coverExists=slotItems.some(x=>Number(x.hotPhotoOrder||0)===0);
@@ -469,7 +469,7 @@ async function saveVipMedia(){
     for(let i=0;i<files.length;i++){
      await request(base,{method:'POST',body:JSON.stringify({type:'hot',hotProfileSlot:slot,hotPhotoOrder:nextOrder+i,sortOrder:slot,title:'',image:await read(files[i]),active:true})});
     }
-    $('vipMediaFile').value='';
+    $('hotInsideMediaFile').value='';
     notice('vipMediaMsg',files.length+' inside photo(s) added. The Hot Page cover image was not changed.','ok');
    }
   }else{
@@ -481,7 +481,7 @@ async function saveVipMedia(){
    await request(base,{method:'POST',body:JSON.stringify(body)});
    notice('vipMediaMsg','Sweet VIP Channel content added.','ok');
   }
-  $('vipMediaFile').value='';if($('hotProfileCoverFile'))$('hotProfileCoverFile').value='';$('vipMediaVideoUrl').value='';$('vipMediaTitle').value='';$('vipMediaCaption').value='';
+  $('vipMediaFile').value='';if($('hotInsideMediaFile'))$('hotInsideMediaFile').value='';if($('hotProfileCoverFile'))$('hotProfileCoverFile').value='';$('vipMediaVideoUrl').value='';$('vipMediaTitle').value='';$('vipMediaCaption').value='';
   if(isMain)await loadMainMedia();else await loadVip();
  }catch(e){notice('vipMediaMsg',e.message,'bad')}
 }
