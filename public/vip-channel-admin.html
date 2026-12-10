@@ -55,9 +55,11 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 <button type="button" id="loginModeMain" onclick="setAdminLoginMode('main')">Main Admin</button>
 </div>
 <p id="loginModeHint" class="muted">Sign in with your assigned VIP Admin account.</p>
-<div class="field" style="margin-top:12px"><label>Username</label><input id="loginUser" autocomplete="username"></div>
-<div class="field" style="margin-top:12px"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
-<div class="actions"><button class="primary" onclick="login()">Sign in</button></div><div id="loginMsg" class="notice hidden"></div>
+<form id="adminLoginForm" autocomplete="on" novalidate>
+<div class="field" style="margin-top:12px"><label for="loginUser">Username</label><input id="loginUser" name="username" autocomplete="username" required></div>
+<div class="field" style="margin-top:12px"><label for="loginPass">Password</label><input id="loginPass" name="password" type="password" autocomplete="current-password" required></div>
+<div class="actions"><button class="primary" id="adminLoginSubmit" type="submit">Sign in</button></div>
+</form><div id="loginMsg" class="notice hidden" role="alert" aria-live="polite"></div>
 </section>
 <section id="appPanel" class="hidden">
 <div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions</button><button data-tab="chat" onclick="showTab('chat')">Customer Service</button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel">Invite Code &amp; Support</a><a href="#vipUsers">My Users</a><a href="#vipActivations">Activation Records</a><a href="#vipTransactions">Transactions</a><button type="button" onclick="openVipChatPanel()">Customer Service</button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
@@ -151,15 +153,38 @@ function setAdminLoginMode(mode){
  $('loginMsg').classList.add('hidden');
 }
 async function login(){
+ const submit=$('adminLoginSubmit');
+ const isMain=($('loginPanel')?.dataset.loginMode||adminLoginMode)==='main';
+ const mode=isMain?'Main Admin':'VIP Admin';
  try{
-  const isMain=($('loginPanel')?.dataset.loginMode||adminLoginMode)==='main';
+  const username=$('loginUser').value.trim();
+  const password=$('loginPass').value;
+  if(!username||!password)throw new Error('Username နှင့် Password နှစ်ခုလုံး ဖြည့်ပါ။');
+  if(submit){submit.disabled=true;submit.textContent='Signing in…'}
+  $('loginMsg').classList.add('hidden');
   const endpoint=isMain?'/api/admin/login':'/api/vip-channel-admin/login';
-  const d=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw new Error(j.message||(isMain?'Main Admin login failed':'VIP Admin login failed'));return j});
-  session={token:d.token,role:isMain?'main':'vip',admin:d.admin};
+  let response;
+  try{
+   response=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},cache:'no-store',body:JSON.stringify({username,password})});
+  }catch(networkError){
+   throw new Error('API server သို့ ချိတ်ဆက်မရပါ။ Internet / API service ကို စစ်ပါ။ ('+(networkError?.message||'Network error')+')');
+  }
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data?.success){
+   const reason=data?.message||response.statusText||'Unknown server response';
+   throw new Error(mode+' login မအောင်မြင်ပါ (HTTP '+response.status+'): '+reason);
+  }
+  if(!data.token||!data.admin)throw new Error('Server response မပြည့်စုံပါ။ API login response ကို စစ်ဆေးရန်လိုသည်။');
+  session={token:data.token,role:isMain?'main':'vip',admin:data.admin};
   sessionStorage.setItem('vipChannelAdminSession',JSON.stringify(session));
   showApp();
- }catch(e){notice('loginMsg',e.message,'bad')}
+ }catch(e){
+  notice('loginMsg',e?.message||'Login မအောင်မြင်ပါ။','bad');
+ }finally{
+  if(submit){submit.disabled=false;submit.textContent='Sign in'}
+ }
 }
+$('adminLoginForm')?.addEventListener('submit',function(event){event.preventDefault();login()});
 function logout(){session=null;sessionStorage.removeItem('vipChannelAdminSession');document.body.classList.remove('role-main','role-vip');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
 function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('dashboardRole').textContent=session.role==='main'?'MAIN ADMIN':'VIP ADMIN';document.body.classList.toggle('role-main',session.role==='main');document.body.classList.toggle('role-vip',session.role==='vip');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('mainTabs').classList.toggle('hidden',session.role!=='main');$('vipTabs').classList.toggle('hidden',session.role!=='vip');if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){
@@ -706,12 +731,15 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
     var msg=document.getElementById('loginMsg');
     if(!panel||!vip||!main)return;
     panel.dataset.loginMode=mode;
-    vip.classList.toggle('active',mode==='vip');
-    main.classList.toggle('active',mode==='main');
-    if(hint)hint.textContent=mode==='main'
-      ?'Main Admin signs in with the ADMIN_USERNAME and ADMIN_PASSWORD configured on the VIP Admin API service in Render. If ADMIN_USERNAME is not set, the server default is admin.'
-      :'Sign in with your assigned VIP Admin account.';
-    if(msg)msg.classList.add('hidden');
+    if(typeof window.setAdminLoginMode==='function')window.setAdminLoginMode(mode);
+    else{
+      vip.classList.toggle('active',mode==='vip');
+      main.classList.toggle('active',mode==='main');
+      if(hint)hint.textContent=mode==='main'
+        ?'Main Admin signs in with the ADMIN_USERNAME and ADMIN_PASSWORD configured on the VIP Admin API service in Render.'
+        :'Sign in with your assigned VIP Admin account.';
+      if(msg)msg.classList.add('hidden');
+    }
   }
   document.addEventListener('click',function(event){
     var button=event.target&&event.target.closest?event.target.closest('#loginModeMain,#loginModeVip'):null;
