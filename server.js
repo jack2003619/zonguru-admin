@@ -2775,7 +2775,7 @@ async function ensureVipChannelPublicIds(filter) {
     const missing = await User.find({ ...scope, $or: [{ vipChannelPublicId: { $exists: false } }, { vipChannelPublicId: null }] }).select('_id').sort({ createdAt: 1, _id: 1 }).lean();
     for (const row of missing) {
       const counter = await VipChannelUserIdCounter.findOneAndUpdate({ key: 'vip-channel-user' }, { $inc: { value: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true });
-      await User.updateOne({ _id: row._id, ...scope, $or: [{ vipChannelPublicId: { $exists: false } }, { vipChannelPublicId: null }] }, { $set: { vipChannelPublicId: Number(counter.value) } });
+      await User.updateOne({ _id: row._id, role: 'user', $and: [{ $or: scope.$or }, { $or: [{ vipChannelPublicId: { $exists: false } }, { vipChannelPublicId: null }] }] }, { $set: { vipChannelPublicId: Number(counter.value) } });
     }
   })();
   try { await vipChannelPublicIdAssignment; }
