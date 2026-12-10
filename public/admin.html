@@ -1031,8 +1031,8 @@ function editVipChannelItem(id){
 }
 async function saveVipChannelItem(){
  if(currentAdmin?.adminType!=='superadmin')return;
- const type=$('vipChannelType').value,title=$('vipChannelTitle').value.trim(),caption=$('vipChannelCaption').value.trim(),sortOrder=Number($('vipChannelSortOrder').value||0),videoUrl=$('vipChannelVideoUrl').value.trim();
- if(!title)return msg('vipChannelMsg','Enter a title.');
+ const type=$('vipChannelType').value,title=$('vipChannelTitle').value.trim()||'Image',caption=$('vipChannelCaption').value.trim(),sortOrder=Number($('vipChannelSortOrder').value||0),videoUrl=$('vipChannelVideoUrl').value.trim();
+ // Title is optional in Main Admin; send a neutral fallback because the platform API requires a non-empty title field.
  // The file picker may finish selecting before the async preview/compression finishes.
  // Read the selected file here as a fallback so Save never races the preview handler.
  const selectedFile=$('vipChannelImageInput')?.files?.[0];
