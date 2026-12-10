@@ -869,7 +869,10 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
  }
  function translateElement(el,map){
    if(!el||el.nodeType!==Node.ELEMENT_NODE)return;
-   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode(node){
+     const parent=node.parentElement;
+     return parent&&parent.closest('script,style,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;
+   }});
    let node;while((node=walker.nextNode())){const next=translateString(node.nodeValue,map);if(next!==node.nodeValue)node.nodeValue=next;}
    const attrs=['placeholder','title','aria-label','alt'];
    el.querySelectorAll('*').forEach(child=>{
@@ -898,7 +901,7 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
      for(const record of records){
        if(record.type==='childList')record.addedNodes.forEach(n=>{
          if(n.nodeType===Node.TEXT_NODE){const next=translateString(n.nodeValue,map);if(next!==n.nodeValue)n.nodeValue=next;}
-         else if(n.nodeType===Node.ELEMENT_NODE)translateElement(n,map);
+         else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('script,style,textarea'))translateElement(n,map);
        });
        else if(record.type==='characterData'){const next=translateString(record.target.nodeValue,map);if(next!==record.target.nodeValue)record.target.nodeValue=next;}
        else if(record.type==='attributes'){const val=record.target.getAttribute(record.attributeName);if(val){const next=translateString(val,map);if(next!==val)record.target.setAttribute(record.attributeName,next);}}
