@@ -67,6 +67,12 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 }
 .sweet-bank-disclosure summary{cursor:pointer;color:#d8b46a;font-weight:700;list-style:none}
 .sweet-bank-disclosure summary::-webkit-details-marker{display:none}
+
+/* Sweet premium bank editor — uses the existing dark/gold Sweet admin palette. */
+.sweet-bank-cell{min-width:150px}.sweet-bank-disclosure{min-width:150px}.sweet-bank-disclosure summary{display:flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #594629;border-radius:10px;background:linear-gradient(135deg,#171d29,#10151e);color:#e5c77f;cursor:pointer}.sweet-bank-disclosure summary small{color:#9ba5b5;font-weight:500}.sweet-bank-saved-list{padding:8px 0}.sweet-bank-saved-row{display:flex;flex-direction:column;gap:3px;padding:9px 10px;margin:5px 0;border:1px solid #39465b;border-radius:9px;background:#0b1018}.sweet-bank-saved-row span{color:#b8c1ce;font-size:11px}.sweet-add-bank-trigger{white-space:nowrap}
+.sweet-bank-modal{position:fixed;inset:0;z-index:100200;background:rgba(3,5,10,.82);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}.sweet-bank-panel{width:min(860px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #594629;border-radius:18px;background:linear-gradient(145deg,#171e2b,#0d121b);box-shadow:0 28px 90px #000b;color:#f4f0e8}.sweet-bank-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:15px;border-bottom:1px solid #303b4d;margin-bottom:14px}.sweet-bank-modal-head h2{margin:4px 0 7px;color:#e0bd70;font-size:22px}.sweet-bank-modal-head p{margin:0;color:#aab4c3;font-size:12px;line-height:1.55;max-width:650px}.sweet-bank-eyebrow{font-size:10px;letter-spacing:2px;color:#d8b46a;font-weight:800}.sweet-bank-form-list{display:grid;gap:12px}.sweet-bank-account-card{padding:15px;border:1px solid #39465b;border-radius:14px;background:linear-gradient(145deg,#111925,#0b1018)}.sweet-bank-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.sweet-bank-card-head strong{font-size:15px;color:#f4f0e8}.sweet-bank-remove{background:#3b2029;border-color:#74404b;color:#ffc5cb}.sweet-bank-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sweet-bank-fields .field{display:block;color:#aab4c3;font-size:12px}.sweet-bank-fields input{display:block;width:100%;margin-top:6px;padding:12px 13px;border:1px solid #39465b;border-radius:10px;background:#080d15;color:#f4f0e8;outline:none}.sweet-bank-fields input:focus{border-color:#d8b46a;box-shadow:0 0 0 3px #d8b46a22}.sweet-bank-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:15px;padding-top:14px;border-top:1px solid #303b4d}.sweet-bank-footer .primary{background:linear-gradient(135deg,#b68d43,#e3c982);color:#15110a}.sweet-bank-empty{padding:22px;text-align:center;border:1px dashed #594629;border-radius:12px;color:#aab4c3}.sweet-bank-feedback{min-height:18px;margin-top:10px;font-size:12px}.sweet-bank-feedback.success{color:#9fe0bd}.sweet-bank-feedback.error{color:#ffbdc4}
+@media(max-width:600px){.sweet-bank-panel{padding:14px}.sweet-bank-fields{grid-template-columns:1fr}.sweet-bank-footer{flex-direction:column}.sweet-bank-footer button{width:100%}}
+
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
 <body class="sweet-premium-admin">
@@ -305,7 +311,52 @@ async function saveVipChannelUserVipLevel(userId,isMain){
   if(isMain)await loadMain();else await loadVip();
  }catch(e){notice('globalMsg',e.message,'bad')}
 }
-function renderVipBankAccounts(x){const a=Array.isArray(x.bankAccounts)?x.bankAccounts:[],canDelete=session?.role==='main';const entries=a.map(b=>'<div style="min-width:190px;margin:5px 0;padding:7px;border:1px solid #b99748;border-radius:8px"><b>'+esc(b.bankName)+'</b><br>'+esc(b.accountName)+'<br><code>'+esc(b.accountNumber)+'</code><br><small>'+esc(b.additionalDetails||'')+'</small><br><button type="button" onclick="editVipBankAccount(\''+x._id+'\',\''+(b._id||b.id)+'\')">Edit</button>'+(canDelete?' <button type="button" class="danger" onclick="removeVipBankAccount(\''+x._id+'\',\''+(b._id||b.id)+'\')">Delete</button>':'')+'</div>').join('');return '<details class="sweet-bank-disclosure"><summary>Bank ▼</summary><div style="padding-top:8px">'+(entries||'<small>No bank account added</small>')+'<button type="button" class="secondary" onclick="editVipBankAccount(\''+x._id+'\',\'\')">Add Bank</button></div></details>'}
+function renderVipBankAccounts(x){const a=Array.isArray(x.bankAccounts)?x.bankAccounts:[];const has=a.length>0;return '<div class="sweet-bank-cell">'+(has?'<details class="sweet-bank-disclosure"><summary>Bank <span aria-hidden="true">▼</span> <small>· '+a.length+' saved</small></summary><div class="sweet-bank-saved-list">'+a.map((b,i)=>'<div class="sweet-bank-saved-row"><b>Bank Account '+(i+1)+'</b><span>'+esc(b.bankName||'')+' · '+esc(b.accountName||'')+'</span></div>').join('')+'</div><button type="button" class="secondary" onclick="openVipBankManager(\''+x._id+'\')">Manage Bank Accounts</button></details>':'<button type="button" class="primary sweet-add-bank-trigger" onclick="openVipBankManager(\''+x._id+'\')">＋ Add Bank</button>')+'</div>'}
+function closeVipBankManager(){const m=document.getElementById('sweetVipBankManager');if(m)m.remove();window._sweetBankDraft=null}
+function openVipBankManager(uid){
+ closeVipBankManager();
+ const list=session?.role==='main'?(window._mainUsers||[]):(window._vipUsers||[]);
+ const user=list.find(x=>String(x._id)===String(uid));if(!user)return notice('globalMsg','User not found. Refresh the user list and try again.','bad');
+ const original=Array.isArray(user.bankAccounts)?user.bankAccounts:[];
+ const draft=original.map(b=>({...b}));window._sweetBankDraft={uid,original,draft};
+ const modal=document.createElement('div');modal.id='sweetVipBankManager';modal.className='sweet-bank-modal';
+ const panel=document.createElement('section');panel.className='sweet-bank-panel';
+ panel.innerHTML='<div class="sweet-bank-modal-head"><div><span class="sweet-bank-eyebrow">USER SETTINGS</span><h2>Saved Bank</h2><p>View and edit only the bank accounts saved by this user. Saving updates this user\'s platform account immediately.</p></div><button type="button" class="ghost" data-bank-close aria-label="Close">✕</button></div><div class="sweet-bank-form-list" id="sweetBankFormList"></div><div class="sweet-bank-footer"><button type="button" class="secondary" id="sweetBankAdd">＋ Add Bank Account</button><button type="button" class="primary" id="sweetBankSave">Save Bank Information</button></div><div class="sweet-bank-feedback" id="sweetBankFeedback" role="status"></div>';
+ modal.appendChild(panel);document.body.appendChild(modal);
+ const listHost=panel.querySelector('#sweetBankFormList');
+ function render(){
+  listHost.innerHTML='';
+  const state=window._sweetBankDraft;
+  if(!state.draft.length){listHost.innerHTML='<div class="sweet-bank-empty">No bank account added yet. Use “Add Bank Account” to add one.</div>';return}
+  state.draft.forEach((b,i)=>{
+   const card=document.createElement('article');card.className='sweet-bank-account-card';
+   card.innerHTML='<div class="sweet-bank-card-head"><strong>Bank Account '+(i+1)+'</strong><button type="button" class="danger sweet-bank-remove" data-remove="'+i+'">Remove</button></div><div class="sweet-bank-fields"><label class="field">Bank Name<input data-field="bankName" value=""></label><label class="field">Account Name<input data-field="accountName" value=""></label><label class="field">Account Number<input data-field="accountNumber" value=""></label><label class="field">Additional Details<input data-field="additionalDetails" value=""></label></div>';
+   ['bankName','accountName','accountNumber','additionalDetails'].forEach(k=>card.querySelector('[data-field="'+k+'"]').value=b[k]||'');
+   card.querySelectorAll('input').forEach(input=>input.addEventListener('input',()=>{state.draft[i][input.dataset.field]=input.value}));
+   card.querySelector('[data-remove]').addEventListener('click',()=>{state.draft.splice(i,1);render()});
+   listHost.appendChild(card);
+  });
+ }
+ render();
+ panel.querySelector('[data-bank-close]').onclick=closeVipBankManager;
+ panel.querySelector('#sweetBankAdd').onclick=()=>{window._sweetBankDraft.draft.push({bankName:'',accountName:'',accountNumber:'',additionalDetails:''});render()};
+ panel.querySelector('#sweetBankSave').onclick=async()=>{
+  const state=window._sweetBankDraft;if(!state)return;
+  const feedback=panel.querySelector('#sweetBankFeedback'),save=panel.querySelector('#sweetBankSave');
+  for(const [i,b] of state.draft.entries()){if(!String(b.bankName||'').trim()||!String(b.accountName||'').trim()||!String(b.accountNumber||'').trim()){feedback.textContent='Please complete Bank Name, Account Name and Account Number for Bank Account '+(i+1)+'.';feedback.className='sweet-bank-feedback error';return}}
+  save.disabled=true;save.textContent='Saving…';feedback.textContent='';
+  try{
+   const base=session?.role==='main'?'/api/main-admin/vip-channel/users/':'/api/vip-channel-admin/users/';
+   for(const b of state.draft){await request(base+encodeURIComponent(uid)+'/bank-accounts',{method:'PATCH',body:JSON.stringify({accountId:b._id||b.id||'',bankName:String(b.bankName).trim(),accountName:String(b.accountName).trim(),accountNumber:String(b.accountNumber).trim(),additionalDetails:String(b.additionalDetails||'').trim()})})}
+   const retained=new Set(state.draft.map(b=>String(b._id||b.id||'')).filter(Boolean));
+   for(const b of state.original){const id=b._id||b.id;if(id&&!retained.has(String(id)))await request(base+encodeURIComponent(uid)+'/bank-accounts',{method:'PATCH',body:JSON.stringify({removeAccountId:id})})}
+   feedback.textContent='Bank information saved successfully.';feedback.className='sweet-bank-feedback success';
+   if(session?.role==='main')await loadMain();else await loadVip();
+   setTimeout(closeVipBankManager,650);
+  }catch(e){feedback.textContent=e.message||'Unable to save bank information.';feedback.className='sweet-bank-feedback error';save.disabled=false;save.textContent='Save Bank Information'}
+ };
+ modal.addEventListener('click',e=>{if(e.target===modal)closeVipBankManager()});
+}
 async function editVipBankAccount(uid,aid){const list=session?.role==='main'?(window._mainUsers||[]):(window._vipUsers||[]),u=list.find(x=>String(x._id)===String(uid)),a=(u?.bankAccounts||[]).find(x=>String(x._id)===String(aid))||{};const bankName=prompt('Bank name:',a.bankName||'');if(bankName===null)return;const accountName=prompt('Account holder name:',a.accountName||'');if(accountName===null)return;const accountNumber=prompt('Account number:',a.accountNumber||'');if(accountNumber===null)return;const additionalDetails=prompt('Additional details:',a.additionalDetails||'');if(additionalDetails===null)return;try{const base=session?.role==='main'?'/api/main-admin/vip-channel/users/':'/api/vip-channel-admin/users/';await request(base+uid+'/bank-accounts',{method:'PATCH',body:JSON.stringify({accountId:aid,bankName,accountName,accountNumber,additionalDetails})});notice('globalMsg','User bank information saved.','ok');if(session?.role==='main')await loadMain();else await loadVip()}catch(e){notice('globalMsg',e.message,'bad')}}
 async function removeVipBankAccount(uid,aid){if(!confirm('Delete this bank account?'))return;try{const base=session?.role==='main'?'/api/main-admin/vip-channel/users/':'/api/vip-channel-admin/users/';await request(base+uid+'/bank-accounts',{method:'PATCH',body:JSON.stringify({removeAccountId:aid})});notice('globalMsg','Bank account deleted.','ok');if(session?.role==='main')await loadMain();else await loadVip()}catch(e){notice('globalMsg',e.message,'bad')}}
 async function loadVipDepositAddresses(){try{const d=await request('/api/vip-channel-admin/deposit-addresses'),a=d.addresses||{};$('vipAddrTRC20').value=a['USDT-TRC20']||'';$('vipAddrUSDT_ERC20').value=a['USDT-ERC20']||'';$('vipAddrETH').value=a['ETH-ERC20']||'';$('vipAddrBTC').value=a['BTC-BTC']||'';}catch(e){notice('vipDepositMsg',e.message,'bad')}}
