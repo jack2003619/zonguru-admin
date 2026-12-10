@@ -38,7 +38,11 @@ table tbody tr,table tbody tr td,table tbody tr td *{-webkit-tap-highlight-color
 table tbody tr td input,table tbody tr td select,table tbody tr td textarea{background:#0b1018!important;color:#f4f0e8!important;border-color:#594629!important}
 table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td textarea:focus{outline:2px solid #d8b46a!important;outline-offset:1px}
 
-\n/* Fix: keep the Main Admin/VIP Admin mode selector clickable on touch and desktop. */\n#loginPanel .tabs{position:relative;z-index:50;pointer-events:auto}\n#loginPanel .tabs button{position:relative;z-index:51;pointer-events:auto;touch-action:manipulation;cursor:pointer}\n</style>
+
+/* Main/VIP login mode buttons remain touch accessible. */
+#loginPanel .tabs{position:relative;z-index:5;pointer-events:auto}
+#loginPanel .tabs button{position:relative;z-index:6;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+</style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
 <body class="sweet-premium-admin">
 <header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><button type="button" id="sweetLanguageToggle" class="ghost" aria-label="Translate language" title="Translate: English / 中文" onclick="toggleSweetAdminLanguage()">🌐 EN / 中文</button><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
@@ -566,7 +570,7 @@ try{const saved=sessionStorage.getItem('vipChannelAdminSession');if(saved){sessi
 $('vipChatSearch').addEventListener('input',renderVipChatUsers);
 $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendVipChatReply()}});
 
-\n// Explicit event binding keeps login mode selection reliable on mobile browsers.\ndocument.addEventListener('DOMContentLoaded',()=>{\n  const mainModeButton=document.getElementById('loginModeMain');\n  const vipModeButton=document.getElementById('loginModeVip');\n  if(mainModeButton){mainModeButton.type='button';mainModeButton.addEventListener('click',()=>setAdminLoginMode('main'));}\n  if(vipModeButton){vipModeButton.type='button';vipModeButton.addEventListener('click',()=>setAdminLoginMode('vip'));}\n});\n</script>
+</script>
 
 <style>
 #sweetLanguageToggle{border-color:var(--gold);color:var(--gold);white-space:nowrap;padding:8px 11px}
