@@ -41,7 +41,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
 <body class="sweet-premium-admin">
-<header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
+<header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><button type="button" id="sweetLanguageToggle" class="ghost" aria-label="Translate language" title="Translate: English / 中文" onclick="toggleSweetAdminLanguage()">🌐 EN / 中文</button><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
 <main>
 <section id="loginPanel" class="panel loginbox">
 <h1>Sweet Admin</h1><p class="muted">Sign in with your assigned administrator account.</p>
@@ -526,4 +526,123 @@ $('vipChatSearch').addEventListener('input',renderVipChatUsers);
 $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendVipChatReply()}});
 
 </script>
+
+<style>
+#sweetLanguageToggle{border-color:var(--gold);color:var(--gold);white-space:nowrap;padding:8px 11px}
+@media(max-width:520px){#sweetLanguageToggle{font-size:11px;padding:7px 8px}}
+</style>
+<script>
+(function(){
+ const translations={
+ "PLATFORM CONTROL CENTER":"平台控制中心","Operations":"运营管理","Logout":"退出登录","Sweet Admin":"Sweet 管理后台",
+ "Sign in with your assigned administrator account.":"使用分配给您的管理员账户登录。",
+ "SWEET VIP CHANNEL · Dedicated administrator access":"SWEET VIP CHANNEL · 独立管理员入口",
+ "VIP Admin":"VIP 管理员","Main Admin":"主管理员","Sign in with your assigned VIP Admin account.":"使用分配给您的 VIP 管理员账户登录。",
+ "Username":"用户名","Password":"密码","Sign in":"登录","Dashboard":"仪表盘","VIP Admins":"VIP 管理员列表",
+ "VIP Users":"VIP 用户","Activation Records":"激活记录","Transactions":"交易记录","Customer Service":"客服中心",
+ "Content & Media":"内容与媒体","Hot Page Photos":"热门页面照片","Deposit Addresses":"充值地址",
+ "Secure Admin Workspace":"安全管理工作区","Dashboard Overview":"仪表盘概览",
+ "Sweet VIP Channel administration":"Sweet VIP Channel 管理","ADMIN":"管理员",
+ "Create VIP Admin":"创建 VIP 管理员","All Sweet Platform Users":"所有 Sweet 平台用户",
+ "Main Admin can view and manage every Sweet VIP Channel user. Second Admins remain restricted to users registered with their own invitation code.":"主管理员可以查看和管理所有 Sweet VIP Channel 用户。副管理员仅可管理使用其专属邀请码注册的用户。",
+ "Search users":"搜索用户","Username / User ID / Gmail / Phone":"用户名 / 用户 ID / Gmail / 手机号",
+ "Search transactions by user":"按用户搜索交易","Refresh":"刷新","All VIP Channel Activation Records":"所有 VIP Channel 激活记录",
+ "All VIP Channel Deposit & Withdrawal Transactions":"所有 VIP Channel 充值与提现交易",
+ "My VIP Channel Invite Code":"我的 VIP Channel 邀请码",
+ "Share this code with new members. Users who register with it will be assigned only to your VIP Admin account.":"将此邀请码分享给新用户。使用该邀请码注册的用户将仅分配给您的 VIP 管理员账户。",
+ "Copy code":"复制代码","My Customer Service Telegram (@username or https://t.me link)":"我的客服 Telegram（@用户名或 https://t.me 链接）",
+ "Save Customer Service":"保存客服信息","Open Live Chat":"打开在线聊天",
+ "VIP Crypto Deposit Addresses":"VIP 加密货币充值地址",
+ "VIP Channel only. Updated addresses are fetched by VIP users on their deposit page.":"仅适用于 VIP Channel。更新后的地址将显示在 VIP 用户的充值页面。",
+ "Save Crypto Addresses":"保存加密货币地址","Reload":"重新加载",
+ "VIP Channel · Global Deposit Addresses":"VIP Channel · 全局充值地址",
+ "Main Admin only. Updated addresses apply to every VIP Channel user on the deposit page. Zonguru main-platform deposit settings remain separate.":"仅限主管理员。更新后的地址将应用于所有 VIP Channel 用户的充值页面。Zonguru 主平台充值设置保持独立。",
+ "Save Deposit Addresses":"保存充值地址","My VIP Channel Users":"我的 VIP Channel 用户",
+ "My Users' Activation Records":"我的用户激活记录","My Users' Deposit & Withdrawal Transactions":"我的用户充值与提现交易",
+ "User":"用户","Email / Phone":"邮箱 / 手机号","VIP Admin":"VIP 管理员","Balance":"余额",
+ "Balance + / − (USDT)":"余额 + / − (USDT)","Frozen Amount":"冻结金额","Frozen Amount (USDT)":"冻结金额 (USDT)",
+ "Credit Points":"积分","Profit %":"利润率 %","Profit":"利润","VIP Level":"VIP 等级","VIP":"VIP",
+ "Bank Accounts":"银行账户","Account Security":"账户安全","Registered":"注册时间","Reassign":"重新分配",
+ "VIP Access":"VIP 权限","History":"历史记录","Order":"订单","Amount":"金额","Status":"状态",
+ "Started":"开始时间","Type":"类型","Method":"方式","Details":"详情","Submitted":"提交时间",
+ "Proof":"凭证","Review":"审核","Activation profit rate":"激活利润率","Minimum activation (USDT)":"最低激活金额 (USDT)",
+ "Maximum activation (USDT)":"最高激活金额 (USDT)","VIP Admin username":"VIP 管理员用户名",
+ "Initial password (8+ characters)":"初始密码（至少 8 个字符）","Platform Name & Logo":"平台名称与 Logo",
+ "Platform name (2–40 characters)":"平台名称（2–40 个字符）","Logo image (PNG/JPG/WEBP/GIF, max 2 MB)":"Logo 图片（PNG/JPG/WEBP/GIF，最大 2 MB）",
+ "Save Platform Branding":"保存平台品牌设置","Sign out":"退出登录","Loading…":"加载中…",
+ "Loading users…":"正在加载用户…","No matching VIP Channel users.":"没有匹配的 VIP Channel 用户。",
+ "No deposit or withdrawal transactions.":"没有充值或提现交易。","No content has been added yet.":"尚未添加内容。",
+ "Admin reply":"管理员回复","User reply":"用户回复","Select a user to open a conversation":"选择用户以打开对话",
+ "Choose a user from the list to view messages.":"从列表中选择用户以查看消息。",
+ "No messages yet. You can send the first reply.":"暂无消息。您可以发送第一条回复。",
+ "Unable to load VIP Channel users.":"无法加载 VIP Channel 用户。",
+ "Approve":"批准","Reject":"拒绝","View":"查看","Edit":"编辑","Delete":"删除","Save Changes":"保存更改","Cancel":"取消",
+ "Visible to users":"对用户可见","Hidden from users":"对用户隐藏","Global Sweet content":"Sweet 全局内容",
+ "Content type":"内容类型","Sort order":"排序","Title":"标题","Caption":"说明","Video URL (HTTPS)":"视频链接 (HTTPS)",
+ "Replace cover image (optional)":"替换封面图片（可选）","Leave empty to keep current image. Max 9 MB.":"留空则保留当前图片。最大 9 MB。",
+ "Visible to all users":"对所有用户可见","Open video URL":"打开视频链接","Profile title (optional)":"个人资料标题（可选）",
+ "Save":"保存","Copy":"复制","No active invite code":"没有有效的邀请码","Deposit payment proof":"充值付款凭证",
+ "Loading payment proof…":"正在加载付款凭证…","The uploaded image could not be displayed.":"无法显示上传的图片。",
+ "Select a user first.":"请先选择用户。","Approve this transaction?":"确认批准此交易？","Reject this transaction?":"确认拒绝此交易？",
+ "Transaction approved.":"交易已批准。","Transaction rejected.":"交易已拒绝。","Enter rejection reason (optional):":"请输入拒绝原因（可选）：",
+ "Account Security & Control":"账户安全与控制","Bank Accounts · Admin Edit":"银行账户 · 管理员编辑",
+ "Deposit":"充值","Withdrawal":"提现","Dashboard Overview":"仪表盘概览",
+ "Platform logo":"平台 Logo","VIP Admins":"VIP 管理员","VIP Users":"VIP 用户",
+ "My Users":"我的用户","Invite Code & Support":"邀请码与客服","My Users' Deposit & Withdrawal Transactions":"我的用户充值与提现交易"
+ };
+ const original = Object.entries(translations);
+ let current='en';
+ function translateTextNode(node){
+   const raw=node.nodeValue, trimmed=raw.trim();
+   if(!trimmed)return;
+   const value=translations[trimmed];
+   if(value) node.nodeValue=raw.replace(trimmed,value);
+ }
+ function apply(){
+   const root=document.body;
+   const lang=current;
+   if(lang==='zh'){
+     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+     let node;while((node=walker.nextNode()))translateTextNode(node);
+     root.querySelectorAll('input[placeholder],textarea[placeholder],button[title],[aria-label]').forEach(el=>{
+       for(const attr of ['placeholder','title','aria-label']){
+         const val=el.getAttribute(attr);if(val&&translations[val])el.setAttribute(attr,translations[val]);
+       }
+     });
+     document.documentElement.lang='zh-CN';
+     const btn=document.getElementById('sweetLanguageToggle');if(btn)btn.textContent='🌐 中文 / EN';
+   }else{
+     // Restore the original English labels after switching back.
+     const reverse=Object.fromEntries(original.map(([en,zh])=>[zh,en]));
+     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+     let node;while((node=walker.nextNode())){const raw=node.nodeValue,trim=raw.trim();if(reverse[trim])node.nodeValue=raw.replace(trim,reverse[trim]);}
+     root.querySelectorAll('input[placeholder],textarea[placeholder],button[title],[aria-label]').forEach(el=>{
+       for(const attr of ['placeholder','title','aria-label']){const val=el.getAttribute(attr);if(val&&reverse[val])el.setAttribute(attr,reverse[val]);}
+     });
+     document.documentElement.lang='en';
+     const btn=document.getElementById('sweetLanguageToggle');if(btn)btn.textContent='🌐 EN / 中文';
+   }
+   try{localStorage.setItem('sweetVipAdminLanguage',lang)}catch(e){}
+ }
+ window.toggleSweetAdminLanguage=function(){current=current==='en'?'zh':'en';apply()};
+ try{current=localStorage.getItem('sweetVipAdminLanguage')==='zh'?'zh':'en'}catch(e){}
+ document.addEventListener('DOMContentLoaded',function(){
+   apply();
+   const observer=new MutationObserver(records=>{
+     if(current!=='zh')return;
+     for(const record of records){
+       if(record.type==='childList')record.addedNodes.forEach(n=>{
+         if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);
+         else if(n.nodeType===Node.ELEMENT_NODE){
+           const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while((t=walker.nextNode()))translateTextNode(t);
+         }
+       });
+       else if(record.type==='characterData')translateTextNode(record.target);
+     }
+   });
+   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+ });
+})();
+</script>
+
 <script src="./sweet-admin-premium.js?v=1"></script></body></html>
