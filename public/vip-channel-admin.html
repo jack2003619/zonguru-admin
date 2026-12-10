@@ -221,7 +221,7 @@ async function changePassword(id){const password=prompt('Enter the new password 
 async function editPolicy(id){const a=admins.find(x=>x.id===id);if(!a)return;const rate=Number(prompt('Profit rate (3, 6, 9, 12 or 25):',a.profitRate));if(!rate)return;const min=Number(prompt('Minimum activation USDT:',a.minActivationUSDT));const max=Number(prompt('Maximum activation USDT:',a.maxActivationUSDT));try{await request('/api/main-admin/vip-channel/admins/'+id,{method:'PATCH',body:JSON.stringify({profitRate:rate,minActivationUSDT:min,maxActivationUSDT:max})});await loadMain()}catch(e){notice('globalMsg',e.message,'bad')}}
 function renderMainUsers(users){
  window._mainUsers=Array.isArray(users)?users:[];
- $('mainUsersRows').innerHTML=window._mainUsers.map(u=>'<tr data-search="'+esc([u.username,u.vipChannelPublicId,u.email,u.phone].join(' '))+'>'+
+ $('mainUsersRows').innerHTML=window._mainUsers.map(u=>'<tr data-search="'+esc([u.username,u.vipChannelPublicId,u.email,u.phone].join(' '))+'">'+
  '<td><b>'+esc(u.username)+'</b><br><small>ID: '+esc(String(u.vipChannelPublicId||'—'))+'</small></td>'+
  '<td>'+esc(u.email||'')+'<br>'+esc(u.phone||'')+'</td>'+
  '<td>'+esc(u.vipChannelOwnerAdminUsername||u.vipChannelOwnerAdminId||'Unassigned')+'</td>'+
