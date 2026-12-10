@@ -414,3 +414,107 @@ body.sweet-premium-admin{background:radial-gradient(ellipse at 50% -12%,#4b361b6
 @media (min-width:1600px){
  .sweet-premium-admin #vipMediaRows{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:20px!important}
 }
+
+
+/* FINAL GLOBAL FIX — no white flash on ANY interactive admin control. */
+html,body.sweet-premium-admin{color-scheme:dark!important}
+.sweet-premium-admin button,
+.sweet-premium-admin button:hover,
+.sweet-premium-admin button:active,
+.sweet-premium-admin button:focus,
+.sweet-premium-admin button:focus-visible,
+.sweet-premium-admin button:visited,
+.sweet-premium-admin [role="button"],
+.sweet-premium-admin [role="button"]:hover,
+.sweet-premium-admin [role="button"]:active,
+.sweet-premium-admin [role="button"]:focus,
+.sweet-premium-admin a[role="button"],
+.sweet-premium-admin a[role="button"]:hover,
+.sweet-premium-admin a[role="button"]:active,
+.sweet-premium-admin a[role="button"]:focus{
+  background:linear-gradient(145deg,#211a11,#100d09)!important;
+  background-color:#100d09!important;
+  color:#e9d6ad!important;
+  border-color:#70552d!important;
+  -webkit-tap-highlight-color:transparent!important;
+  outline-color:#d7b56d!important;
+}
+.sweet-premium-admin button.primary,
+.sweet-premium-admin button.primary:hover,
+.sweet-premium-admin button.primary:active,
+.sweet-premium-admin button.primary:focus,
+.sweet-premium-admin button.primary:focus-visible,
+.sweet-premium-admin .sidebar-nav button.active,
+.sweet-premium-admin .sidebar-nav button.active:hover,
+.sweet-premium-admin .sidebar-nav button.active:active,
+.sweet-premium-admin .sidebar-nav button.active:focus{
+  background:linear-gradient(115deg,#956a2c,#d1a958 50%,#f0d894)!important;
+  background-color:#d1a958!important;
+  color:#1a1208!important;
+  border-color:#f0d894!important;
+}
+.sweet-premium-admin button.danger,
+.sweet-premium-admin button.danger:hover,
+.sweet-premium-admin button.danger:active,
+.sweet-premium-admin button.danger:focus{
+  background:#351b1b!important;background-color:#351b1b!important;
+  color:#ffd4cb!important;border-color:#8c4840!important;
+}
+.sweet-premium-admin button.ghost,
+.sweet-premium-admin button.ghost:hover,
+.sweet-premium-admin button.ghost:active,
+.sweet-premium-admin button.ghost:focus,
+.sweet-premium-admin button.secondary,
+.sweet-premium-admin button.secondary:hover,
+.sweet-premium-admin button.secondary:active,
+.sweet-premium-admin button.secondary:focus{
+  background:linear-gradient(145deg,#211a11,#100d09)!important;
+  background-color:#100d09!important;color:#f2dca2!important;border-color:#70552d!important;
+}
+.sweet-premium-admin .sidebar-nav button,
+.sweet-premium-admin .sidebar-nav button:hover,
+.sweet-premium-admin .sidebar-nav button:active,
+.sweet-premium-admin .sidebar-nav button:focus,
+.sweet-premium-admin .sidebar-nav a,
+.sweet-premium-admin .sidebar-nav a:hover,
+.sweet-premium-admin .sidebar-nav a:active,
+.sweet-premium-admin .sidebar-nav a:focus{
+  background-color:transparent!important;color:#dfc991!important;
+}
+.sweet-premium-admin .sidebar-nav button.active,
+.sweet-premium-admin .sidebar-nav button.active:hover,
+.sweet-premium-admin .sidebar-nav button.active:active,
+.sweet-premium-admin .sidebar-nav button.active:focus{
+  background:linear-gradient(110deg,#956a2c,#d1a958 50%,#f0d894)!important;color:#1a1208!important;
+}
+.sweet-premium-admin input,
+.sweet-premium-admin input:hover,
+.sweet-premium-admin input:focus,
+.sweet-premium-admin input:active,
+.sweet-premium-admin select,
+.sweet-premium-admin select:hover,
+.sweet-premium-admin select:focus,
+.sweet-premium-admin select:active,
+.sweet-premium-admin textarea,
+.sweet-premium-admin textarea:hover,
+.sweet-premium-admin textarea:focus,
+.sweet-premium-admin textarea:active{
+  background:#0d0b09!important;background-color:#0d0b09!important;
+  color:#f7eedb!important;border-color:#70552d!important;
+}
+.sweet-premium-admin select option{background:#100d09!important;color:#f7eedb!important}
+.sweet-premium-admin table tbody tr:hover td,
+.sweet-premium-admin table tbody tr:active td,
+.sweet-premium-admin table tbody tr:focus-within td,
+.sweet-premium-admin table tbody tr.selected td,
+.sweet-premium-admin table tbody tr[aria-selected="true"] td{
+  background-color:#17130c!important;color:#fff0c8!important;
+}
+.sweet-premium-admin button[style*="background:#fff"],
+.sweet-premium-admin button[style*="background: #fff"],
+.sweet-premium-admin button[style*="background:#fff0"],
+.sweet-premium-admin button[style*="background: #fff0"]{
+  background:linear-gradient(145deg,#211a11,#100d09)!important;
+  background-color:#100d09!important;color:#e9d6ad!important;
+}
+.sweet-premium-admin ::selection{background:#72572d!important;color:#fff4d6!important}
