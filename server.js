@@ -3003,6 +3003,12 @@ const server = app.listen(PORT, () => console.log(`Sweet admin server running on
 mongoose.connect(MONGO_URL)
   .then(async () => {
     console.log('MongoDB connected successfully');
+    try {
+      await ensureVipChannelPublicIds(vipChannelUserFilterForMain());
+      console.log('Sweet VIP Channel public user ID migration completed');
+    } catch (idMigrationError) {
+      console.error('Sweet VIP Channel public user ID migration failed:', idMigrationError.message);
+    }
     // Reconcile legacy Sweet Main Admin media automatically after the shared
     // backend URL and bridge secret are available; the migration is idempotent.
     try {
