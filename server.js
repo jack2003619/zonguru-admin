@@ -174,6 +174,27 @@ const vipChannelInviteCodeSchema = new mongoose.Schema({
 }, { collection: 'vip_channel_invite_codes', strict: false });
 const VipChannelInviteCode = mongoose.model('AdminVipChannelInviteCode', vipChannelInviteCodeSchema);
 
+const sweetRegistrationRequestSchema = new mongoose.Schema({
+  username:{type:String,required:true,trim:true},
+  email:{type:String,required:true,lowercase:true,trim:true},
+  phone:{type:String,required:true,trim:true},
+  dateOfBirth:{type:Date,default:null},
+  passwordHash:{type:String,required:true,select:false},
+  inviteCode:{type:String,required:true,uppercase:true,trim:true},
+  registrationDeviceHash:{type:String,required:true,index:true},
+  registrationIpHash:{type:String,default:""},
+  vipChannelOwnerAdminId:{type:String,required:true,index:true},
+  vipChannelOwnerAdminUsername:{type:String,default:""},
+  status:{type:String,enum:["pending","approving","approved","rejected"],default:"pending",index:true},
+  requestedAt:{type:Date,default:Date.now,index:true},
+  expiresAt:{type:Date,default:()=>new Date(Date.now()+24*60*60*1000)},
+  reviewedAt:{type:Date,default:null},
+  reviewedBy:{type:String,default:""},
+  reviewNote:{type:String,default:""}
+},{collection:"sweet_registration_requests",strict:false});
+const SweetRegistrationRequest = mongoose.model('AdminSweetRegistrationRequest', sweetRegistrationRequestSchema);
+
+
 const vipChannelActivationSchema = new mongoose.Schema({
   userId: mongoose.Schema.Types.ObjectId,
   orderNumber: String,
@@ -350,6 +371,99 @@ async function audit(admin, action, details, extra = {}) {
     console.error('Audit error:', error.message);
   }
 }
+
+
+function sweetRegistrationPublicView(row) {
+  return {
+    id:String(row._id),username:row.username,email:row.email,phone:row.phone,
+    inviteCode:row.inviteCode,vipChannelOwnerAdminId:row.vipChannelOwnerAdminId,
+    vipChannelOwnerAdminUsername:row.vipChannelOwnerAdminUsername,
+    requestedAt:row.requestedAt,expiresAt:row.expiresAt,status:row.status
+  };
+}
+async function listSweetRegistrationRequests(req,res,scope) {
+  try {
+    const filter={status:"pending"};
+    if(scope==="vip")filter.vipChannelOwnerAdminId=req.vipChannelAdmin.id;
+    const rows=await SweetRegistrationRequest.find(filter).select("-passwordHash").sort({requestedAt:1}).limit(500).lean();
+    res.set("Cache-Control","no-store");
+    return res.json({success:true,requests:rows.map(sweetRegistrationPublicView)});
+  } catch(error) {
+    console.error("Sweet registration request list:",error.message);
+    return res.status(500).json({success:false,message:"Unable to load Sweet registration requests"});
+  }
+}
+async function reviewSweetRegistrationRequest(req,res,scope,decision) {
+  const filter={_id:req.params.id,status:"pending"};
+  if(scope==="vip")filter.vipChannelOwnerAdminId=req.vipChannelAdmin.id;
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:"Invalid registration request"});
+  let requestRow=null;
+  try {
+    requestRow=await SweetRegistrationRequest.findOneAndUpdate(filter,{$set:{status:"approving"}},{new:true}).select("+passwordHash");
+    if(!requestRow)return res.status(404).json({success:false,message:"Pending registration request not found"});
+    const reviewer=scope==="vip"?req.vipChannelAdmin:req.admin;
+    if(decision==="reject") {
+      requestRow.status="rejected";requestRow.reviewedAt=new Date();requestRow.reviewedBy=String(reviewer.username||"Admin");
+      requestRow.reviewNote="Rejected by administrator";await requestRow.save();
+      await audit({id:reviewer.id,username:reviewer.username},"SWEET_REGISTRATION_REJECT","Rejected Sweet registration for "+requestRow.username);
+      return res.json({success:true,status:"rejected",message:"Registration request rejected"});
+    }
+    const duplicate=await User.findOne({$or:[{username:requestRow.username},{email:requestRow.email},{phone:requestRow.phone}]}).select("_id username email phone").lean();
+    if(duplicate) {
+      await SweetRegistrationRequest.updateOne({_id:requestRow._id,status:"approving"},{$set:{status:"pending",reviewNote:"An account already uses this username, email or phone."}});
+      return res.status(409).json({success:false,message:"This username, email or phone is already used by an existing account. Request remains pending."});
+    }
+    const invite=await VipChannelInviteCode.findOne({code:requestRow.inviteCode,ownerVipAdminId:requestRow.vipChannelOwnerAdminId,active:true}).lean();
+    if(!invite) {
+      await SweetRegistrationRequest.updateOne({_id:requestRow._id,status:"approving"},{$set:{status:"pending",reviewNote:"The original VIP invite code is inactive."}});
+      return res.status(409).json({success:false,message:"The original VIP invite code is no longer active. Request remains pending."});
+    }
+    let referralCode="";
+    do{referralCode="ZG"+crypto.randomBytes(4).toString("hex").toUpperCase();}
+    while(await User.exists({referralCode}));
+    const createdAt=new Date();
+    const user=await User.create({
+      username:requestRow.username,email:requestRow.email,phone:requestRow.phone,
+      dateOfBirth:requestRow.dateOfBirth||null,emailVerified:true,passwordHash:requestRow.passwordHash,
+      role:"user",balance:0,currency:"USDT",balances:{USDT:0},totalProfit:0,
+      referralCode,referredBy:null,ownerAdminId:null,ownerAdminUsername:"",
+      inviteCodeUsed:requestRow.inviteCode,vipChannelOwnerAdminId:requestRow.vipChannelOwnerAdminId,
+      vipChannelOwnerAdminUsername:requestRow.vipChannelOwnerAdminUsername,
+      vipChannelInviteCodeUsed:requestRow.inviteCode,registrationDeviceHash:requestRow.registrationDeviceHash,
+      registrationIpHash:requestRow.registrationIpHash||"",creditPoints:100,referralBonus:0,
+      vipChannelJoinedAt:createdAt,createdAt
+    });
+    await VipChannelInviteCode.updateOne({_id:invite._id},{$inc:{useCount:1}});
+    try{await Message.create({userId:user._id,subject:"Welcome to Sweet",text:"Your Sweet account registration has been approved. You can now sign in."});}
+    catch(messageError){console.error("Sweet approval welcome message:",messageError.message);}
+    try{await ensureVipChannelPublicIds({role:"user",vipChannelOwnerAdminId:requestRow.vipChannelOwnerAdminId});}
+    catch(idError){console.error("Sweet approval public user ID:",idError.message);}
+    requestRow.status="approved";requestRow.reviewedAt=new Date();requestRow.reviewedBy=String(reviewer.username||"Admin");
+    requestRow.reviewNote="Approved by administrator";await requestRow.save();
+    await audit({id:reviewer.id,username:reviewer.username},"SWEET_REGISTRATION_ACCEPT","Approved Sweet registration for "+requestRow.username,{targetUserId:user._id});
+    return res.json({success:true,status:"approved",user:{_id:String(user._id),username:user.username},message:"Registration approved. The user can now sign in."});
+  } catch(error) {
+    if(requestRow?._id)await SweetRegistrationRequest.updateOne({_id:requestRow._id,status:"approving"},{$set:{status:"pending",reviewNote:"Approval failed; administrator may retry."}}).catch(()=>{});
+    console.error("Sweet registration review:",error.stack||error.message);
+    return res.status(500).json({success:false,message:"Unable to review Sweet registration request"});
+  }
+}
+app.get("/api/main-admin/vip-channel/registration-requests",auth,async(req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:"Main admin only"});
+  return listSweetRegistrationRequests(req,res,"main");
+});
+app.post("/api/main-admin/vip-channel/registration-requests/:id/accept",auth,async(req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:"Main admin only"});
+  return reviewSweetRegistrationRequest(req,res,"main","accept");
+});
+app.post("/api/main-admin/vip-channel/registration-requests/:id/reject",auth,async(req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:"Main admin only"});
+  return reviewSweetRegistrationRequest(req,res,"main","reject");
+});
+app.get("/api/vip-channel-admin/registration-requests",vipChannelAdminAuth,async(req,res)=>listSweetRegistrationRequests(req,res,"vip"));
+app.post("/api/vip-channel-admin/registration-requests/:id/accept",vipChannelAdminAuth,async(req,res)=>reviewSweetRegistrationRequest(req,res,"vip","accept"));
+app.post("/api/vip-channel-admin/registration-requests/:id/reject",vipChannelAdminAuth,async(req,res)=>reviewSweetRegistrationRequest(req,res,"vip","reject"));
+
 
 
 const announcementSchema = new mongoose.Schema({
@@ -659,10 +773,17 @@ app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) =>
   try {
     await ensureVipChannelPublicIds({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id });
     const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
-       .select('username email phone vipChannelPublicId currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt')
+       .select('username email phone vipChannelPublicId currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt registrationIpHash')
       .sort({ createdAt: -1 }).limit(1000).lean();
+    const duplicateRows=await User.aggregate([
+      {$match:{role:'user',registrationIpHash:{$type:'string',$ne:''}}},
+      {$group:{_id:'$registrationIpHash',count:{$sum:1}}},
+      {$match:{count:{$gt:1}}}
+    ]);
+    const duplicateHashes=new Set(duplicateRows.map(row=>String(row._id)));
+    const safeUsers=users.map(({registrationIpHash,...user})=>({...user,duplicateRegistrationIp:!!registrationIpHash&&duplicateHashes.has(String(registrationIpHash))}));
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, users });
+    res.json({ success: true, users:safeUsers });
   } catch (error) {
     console.error('VIP Admin users:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load your VIP Channel users' });
