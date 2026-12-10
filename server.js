@@ -576,6 +576,24 @@ app.put('/api/main-admin/vip-channel/deposit-addresses', auth, async (req,res)=>
     res.set('Cache-Control','no-store');res.json(d);
   }catch(e){console.error('Main Admin VIP deposit address save:',e.message);res.status(502).json({success:false,message:'Unable to save VIP Channel deposit addresses'});}
 });
+app.patch('/api/vip-channel-admin/users/:id/vip-level', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const level = Number(req.body?.vipLevel);
+    if (!Number.isInteger(level) || level < 0 || level > 5) return res.status(400).json({ success: false, message: 'VIP level must be between 0 and 5' });
+    const user = await User.findOne({ _id: req.params.id, role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id });
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your VIP Channel account' });
+    user.vipLevel = level;
+    await user.save();
+    await audit({ id: req.vipChannelAdmin.id, username: req.vipChannelAdmin.username }, 'VIP_CHANNEL_USER_LEVEL_UPDATE', 'Set Sweet VIP user level to ' + level, { targetUserId: user._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, vipLevel: Number(user.vipLevel || 0), user: { _id: String(user._id), username: user.username, vipLevel: Number(user.vipLevel || 0) } });
+  } catch (error) {
+    console.error('VIP Admin Sweet VIP level update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update Sweet VIP level' });
+  }
+});
+
 app.patch('/api/vip-channel-admin/users/:id/bank-accounts', vipChannelAdminAuth, async(req,res)=>{
   try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({success:false,message:'Invalid user id'});
     const bankName=String(req.body?.bankName||'').trim(),accountName=String(req.body?.accountName||'').trim(),accountNumber=String(req.body?.accountNumber||'').trim(),additionalDetails=String(req.body?.additionalDetails||'').trim();
@@ -1207,6 +1225,25 @@ app.post('/api/main-admin/vip-channel/users/:id/withdrawal-password', auth, asyn
   } catch (error) {
     console.error('Main Admin VIP withdrawal password change:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to change Sweet user withdrawal password' });
+  }
+});
+
+app.patch('/api/main-admin/vip-channel/users/:id/vip-level', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid user id' });
+    const level = Number(req.body?.vipLevel);
+    if (!Number.isInteger(level) || level < 0 || level > 5) return res.status(400).json({ success: false, message: 'VIP level must be between 0 and 5' });
+    const user = await User.findOne({ _id: req.params.id, ...vipChannelUserFilterForMain() });
+    if (!user) return res.status(404).json({ success: false, message: 'Sweet platform user not found' });
+    user.vipLevel = level;
+    await user.save();
+    await audit(req.admin, 'VIP_CHANNEL_USER_LEVEL_UPDATE', 'Set Sweet VIP user level to ' + level, { targetUserId: user._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, vipLevel: Number(user.vipLevel || 0), user: { _id: String(user._id), username: user.username, vipLevel: Number(user.vipLevel || 0) } });
+  } catch (error) {
+    console.error('Main Admin Sweet VIP level update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update Sweet VIP level' });
   }
 });
 
