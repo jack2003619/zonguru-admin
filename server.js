@@ -2768,7 +2768,7 @@ let vipChannelPublicIdAssignment = null;
 async function ensureVipChannelPublicIds(filter) {
   if (vipChannelPublicIdAssignment) { await vipChannelPublicIdAssignment; return; }
   vipChannelPublicIdAssignment = (async () => {
-    const scope = filter || vipChannelUserFilterForMain();
+    const scope = vipChannelUserFilterForMain();
     const latest = await User.findOne({ ...scope, vipChannelPublicId: { $type: 'number' } }).sort({ vipChannelPublicId: -1 }).select('vipChannelPublicId').lean();
     const currentMax = Math.max(100010, Number(latest?.vipChannelPublicId || 100010));
     await VipChannelUserIdCounter.updateOne({ key: 'vip-channel-user' }, { $max: { value: currentMax } }, { upsert: true });
