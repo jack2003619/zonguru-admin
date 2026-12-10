@@ -95,8 +95,8 @@ const auditSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'admin_audits', strict: false });
 
-const User = mongoose.model('AdminUser', userSchema);
 userSchema.index({ vipChannelPublicId: 1 }, { unique: true, partialFilterExpression: { vipChannelPublicId: { $type: 'number' } } });
+const User = mongoose.model('AdminUser', userSchema);
 const vipChannelUserIdCounterSchema = new mongoose.Schema({ key: { type: String, unique: true }, value: { type: Number, default: 100010 } }, { collection: 'vip_channel_user_id_counters' });
 const VipChannelUserIdCounter = mongoose.model('VipChannelUserIdCounter', vipChannelUserIdCounterSchema);
 const Product = mongoose.model('AdminProduct', productSchema);
