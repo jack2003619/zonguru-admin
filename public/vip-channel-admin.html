@@ -411,7 +411,6 @@ async function saveVipMediaEdit(button){
   const card=button.closest('[data-media-id]'),editor=card?.querySelector('.media-edit-panel'),id=card?.dataset.mediaId;
   if(!editor||!id)throw new Error('Media editor not found');
   const type=editor.querySelector('.media-edit-type').value,title=editor.querySelector('.media-edit-title').value.trim(),caption=editor.querySelector('.media-edit-caption').value.trim(),sortOrder=Number(editor.querySelector('.media-edit-sort').value),active=editor.querySelector('.media-edit-active').checked;
-  if(!title)throw new Error('Enter a title');
   if(!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999)throw new Error('Sort order must be between 0 and 9999');
   const videoUrl=type==='video'?normalizeVipVideoUrl(editor.querySelector('.media-edit-video').value):'';
   const body={type,title,caption,sortOrder,active,videoUrl};
