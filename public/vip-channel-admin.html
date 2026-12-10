@@ -689,39 +689,204 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
  "Platform logo":"平台 Logo","VIP Admins":"VIP 管理员","VIP Users":"VIP 用户",
  "My Users":"我的用户","Invite Code & Support":"邀请码与客服","My Users' Deposit & Withdrawal Transactions":"我的用户充值与提现交易"
  };
+
+ Object.assign(translations,{
+  "Change the name and logo displayed on the Sweet login, registration and platform pages.": "更改显示在 Sweet 登录、注册和平台页面上的名称和 Logo。",
+  "Create VIP Admin + Invite Code": "创建 VIP 管理员并生成邀请码",
+  "Activation profit rate": "激活利润率",
+  "Minimum activation (USDT)": "最低激活金额 (USDT)",
+  "Maximum activation (USDT)": "最高激活金额 (USDT)",
+  "User Tools": "用户工具",
+  "Your VIP Channel Invite Code": "您的 VIP Channel 邀请码",
+  "My VIP Channel Content": "我的 VIP Channel 内容",
+  "Content added here is visible only to users assigned to your VIP Admin invite code.": "此处添加的内容仅对分配给您的 VIP 管理员邀请码的用户可见。",
+  "Banner": "横幅",
+  "Entry": "入口",
+  "Popular Picks (Home)": "热门推荐（首页）",
+  "Hot Tab Images": "热门页面图片",
+  "Video": "视频",
+  "Hot Profile Slot (1–20)": "热门个人资料位置 (1–20)",
+  "Choose where these images should appear": "选择这些图片的显示位置",
+  "Inside profile · add gallery photos": "个人资料内部 · 添加图库照片",
+  "Hot Page · profile cover image": "热门页面 · 个人资料封面",
+  "Profile card cover image": "个人资料卡封面图片",
+  "Replaces only the Hot Page card image. Existing inside photos are kept.": "仅替换热门页面卡片图片。现有内部照片会保留。",
+  "Inside profile photos": "个人资料内部照片",
+  "Adds photos shown after the user taps the profile card. The cover image will not change. Upload multiple images at once (max 9 MB each).": "添加用户点击个人资料卡后显示的照片。封面图片不会更改。可一次上传多张图片（每张最大 9 MB）。",
+  "Replace existing images in this target only (otherwise append inside photos)": "仅替换此位置的现有图片（否则追加内部照片）",
+  "Video URL (direct public MP4/WebM for in-app playback; page links open externally)": "视频链接（用于应用内播放的公开 MP4/WebM；网页链接将在外部打开）",
+  "Cover image (PNG/JPG/WEBP/GIF, max 9 MB)": "封面图片（PNG/JPG/WEBP/GIF，最大 9 MB）",
+  "Add Content": "添加内容",
+  "Customer Service · Live Chat": "客服 · 在线聊天",
+  "Refresh Users": "刷新用户",
+  "Back to VIP Channel": "返回 VIP Channel",
+  "VIP Admin Accounts & Invite Codes": "VIP 管理员账户与邀请码",
+  "Admin": "管理员",
+  "Users": "用户",
+  "Rate": "比率",
+  "Limits (USDT)": "限额 (USDT)",
+  "Invite Code": "邀请码",
+  "Controls": "控制",
+  "VIP Admins can only access users assigned to their own VIP invite code. Main Admin retains global control.": "VIP 管理员只能访问分配给自己邀请码的用户。主管理员保留全局管理权限。",
+  "Total Income": "总收入",
+  "Completed activation profits": "已完成的激活利润",
+  "Total Deposit": "充值总额",
+  "Approved deposits only": "仅统计已批准的充值",
+  "Total Withdrawal": "提现总额",
+  "Approved withdrawals only": "仅统计已批准的提现",
+  "Assigned Users": "分配的用户",
+  "Active": "正常",
+  "Suspended": "已暂停",
+  "Revoked": "已撤销",
+  "Set": "已设置",
+  "Not set": "未设置",
+  "Suspend": "暂停",
+  "Activate": "启用",
+  "New code": "新代码",
+  "Policy": "规则",
+  "No VIP Admin accounts yet.": "尚无 VIP 管理员账户。",
+  "No Sweet platform users registered yet.": "尚无 Sweet 平台用户注册。",
+  "No users assigned to your invite code yet.": "尚无用户使用您的邀请码注册。",
+  "No activation records.": "没有激活记录。",
+  "No bank account added": "尚未添加银行账户",
+  "Add Bank": "添加银行账户",
+  "Bank ▼": "银行账户 ▼",
+  "Change Login Password": "更改登录密码",
+  "Change Withdrawal Password": "更改提现密码",
+  "Change Password": "更改密码",
+  "New password": "新密码",
+  "Confirm new password": "确认新密码",
+  "Save Password": "保存密码",
+  "Close": "关闭",
+  "Close ✕": "关闭 ✕",
+  "User History": "用户历史记录",
+  "Loading user history…": "正在加载用户历史记录…",
+  "Registration": "注册信息",
+  "Date:": "日期：",
+  "IP:": "IP：",
+  "Device:": "设备：",
+  "Latest Login": "最近登录",
+  "Not recorded": "未记录",
+  "Deposit History": "充值记录",
+  "Withdrawal History": "提现记录",
+  "Activation History": "激活记录",
+  "Login IP History": "登录 IP 记录",
+  "No deposit records.": "没有充值记录。",
+  "No withdrawal records.": "没有提现记录。",
+  "No login history recorded.": "没有登录历史记录。",
+  "Select a user first.": "请先选择用户。",
+  "Only Sweet Main Admin can manage Hot profile photos.": "只有 Sweet 主管理员可以管理热门个人资料照片。",
+  "Choose a profile cover image.": "请选择个人资料封面图片。",
+  "Cover image must be no larger than 9 MB.": "封面图片不能超过 9 MB。",
+  "Choose at least one inside profile photo.": "请至少选择一张个人资料内部照片。",
+  "Each image must be no larger than 9 MB.": "每张图片不能超过 9 MB。",
+  "Upload the Profile card cover image first. Inside photos are saved separately.": "请先上传个人资料卡封面图片。内部照片将单独保存。",
+  "Unable to read image": "无法读取图片",
+  "Choose an image.": "请选择图片。",
+  "Image must be no larger than 9 MB.": "图片不能超过 9 MB。",
+  "Profile cover updated. Existing inside photos were kept.": "个人资料封面已更新。现有内部照片已保留。",
+  "inside photo(s) added. The Hot Page cover image was not changed.": "张内部照片已添加。热门页面封面图片未更改。",
+  "Sweet VIP Channel content added.": "Sweet VIP Channel 内容已添加。",
+  "Content deleted.": "内容已删除。",
+  "Invite code copied.": "邀请码已复制。",
+  "Update title:": "更新标题：",
+  "Update caption:": "更新说明：",
+  "Delete this content item permanently?": "确定永久删除此内容吗？",
+  "This profile has reached the maximum number of inside photos.": "此个人资料已达到内部照片数量上限。",
+  "Enter rejection reason (optional):": "请输入拒绝原因（可选）：",
+  "Approve this transaction?": "确认批准此交易？",
+  "Reject this transaction?": "确认拒绝此交易？",
+  "Transaction approved.": "交易已批准。",
+  "Transaction rejected.": "交易已拒绝。",
+  "Invalid username or password": "用户名或密码错误",
+  "Unable to load VIP Channel users.": "无法加载 VIP Channel 用户。",
+  "Unable to load user history": "无法加载用户历史记录",
+  "Choose Bank": "选择银行",
+  "Bank Name": "银行名称",
+  "Account Holder Name": "账户持有人姓名",
+  "Account Number": "银行账号",
+  "Bank Branch": "银行分行",
+  "Additional Details": "其他信息",
+  "Save Bank": "保存银行信息",
+  "Edit Bank": "编辑银行信息",
+  "Delete Bank": "删除银行信息",
+  "No bank account": "没有银行账户",
+  "Account Name": "账户名称",
+  "Bank Details": "银行详情",
+  "Settings": "设置",
+  "Chat": "聊天",
+  "History": "历史记录",
+  "Actions": "操作",
+  "Credit": "积分",
+  "Frozen": "冻结金额",
+  "Search": "搜索",
+  "Search users": "搜索用户",
+  "Search by username, user ID, email or phone": "按用户名、用户 ID、邮箱或手机号搜索",
+  "Account status": "账户状态",
+  "Restore": "恢复",
+  "Change VIP Level": "更改 VIP 等级",
+  "Set VIP Level": "设置 VIP 等级",
+  "Save Changes": "保存更改",
+  "Cancel": "取消",
+  "Save": "保存",
+  "Edit": "编辑",
+  "Delete": "删除",
+  "View": "查看",
+  "Send": "发送",
+  "Send Reply": "发送回复",
+  "Message": "消息",
+  "No messages yet.": "暂无消息。",
+  "Loading…": "加载中…",
+  "Please wait…": "请稍候…",
+  "Success": "成功",
+  "Error": "错误",
+  "Network error": "网络错误",
+  "Request failed": "请求失败",
+  "Main Admin signs in with the ADMIN_USERNAME and ADMIN_PASSWORD configured on the VIP Admin API service in Render.": "主管理员使用在 Render 的 VIP Admin API 服务中配置的 ADMIN_USERNAME 和 ADMIN_PASSWORD 登录。",
+  "Sign in with your assigned VIP Admin account.": "使用分配给您的 VIP 管理员账户登录。",
+  "Platform name saved.": "平台名称已保存。",
+  "Changes saved.": "更改已保存。",
+  "Bank account saved.": "银行账户已保存。"
+});
  const original = Object.entries(translations);
  let current='en';
- function translateTextNode(node){
-   const raw=node.nodeValue, trimmed=raw.trim();
-   if(!trimmed)return;
-   const value=translations[trimmed];
-   if(value) node.nodeValue=raw.replace(trimmed,value);
- }
- function apply(){
-   const root=document.body;
-   const lang=current;
-   if(lang==='zh'){
-     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-     let node;while((node=walker.nextNode()))translateTextNode(node);
-     root.querySelectorAll('input[placeholder],textarea[placeholder],button[title],[aria-label]').forEach(el=>{
-       for(const attr of ['placeholder','title','aria-label']){
-         const val=el.getAttribute(attr);if(val&&translations[val])el.setAttribute(attr,translations[val]);
-       }
-     });
-     document.documentElement.lang='zh-CN';
-     const btn=document.getElementById('sweetLanguageToggle');if(btn)btn.textContent='🌐';
-   }else{
-     // Restore the original English labels after switching back.
-     const reverse=Object.fromEntries(original.map(([en,zh])=>[zh,en]));
-     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-     let node;while((node=walker.nextNode())){const raw=node.nodeValue,trim=raw.trim();if(reverse[trim])node.nodeValue=raw.replace(trim,reverse[trim]);}
-     root.querySelectorAll('input[placeholder],textarea[placeholder],button[title],[aria-label]').forEach(el=>{
-       for(const attr of ['placeholder','title','aria-label']){const val=el.getAttribute(attr);if(val&&reverse[val])el.setAttribute(attr,reverse[val]);}
-     });
-     document.documentElement.lang='en';
-     const btn=document.getElementById('sweetLanguageToggle');if(btn)btn.textContent='🌐';
+ function translateString(value, map){
+   if(!value)return value;
+   const keys=Object.keys(map).sort((a,b)=>b.length-a.length);
+   let out=value;
+   for(const key of keys){
+     if(!key)continue;
+     if(out===key)return map[key];
+     if(out.includes(key))out=out.split(key).join(map[key]);
    }
-   try{localStorage.setItem('sweetVipAdminLanguage',lang)}catch(e){}
+   return out;
+ }
+ function translateTextNode(node){
+   if(!node||node.nodeType!==Node.TEXT_NODE)return;
+   const raw=node.nodeValue;
+   const next=translateString(raw, current==='zh'?translations:reverse);
+   if(next!==raw)node.nodeValue=next;
+ }
+ function translateElement(el,map){
+   if(!el||el.nodeType!==Node.ELEMENT_NODE)return;
+   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+   let node;while((node=walker.nextNode())){const next=translateString(node.nodeValue,map);if(next!==node.nodeValue)node.nodeValue=next;}
+   const attrs=['placeholder','title','aria-label','alt'];
+   el.querySelectorAll('*').forEach(child=>{
+     for(const attr of attrs){const val=child.getAttribute(attr);if(val){const next=translateString(val,map);if(next!==val)child.setAttribute(attr,next);}}
+     if((child.tagName==='INPUT'||child.tagName==='TEXTAREA')&&child.hasAttribute('value')){
+       const val=child.getAttribute('value'),next=translateString(val,map);if(next!==val)child.setAttribute('value',next);
+     }
+   });
+   for(const attr of attrs){const val=el.getAttribute(attr);if(val){const next=translateString(val,map);if(next!==val)el.setAttribute(attr,next);}}
+ }
+ const reverse=Object.fromEntries(Object.entries(translations).map(([en,zh])=>[zh,en]));
+ function apply(){
+   const map=current==='zh'?translations:reverse;
+   translateElement(document.body,map);
+   document.documentElement.lang=current==='zh'?'zh-CN':'en';
+   try{localStorage.setItem('sweetVipAdminLanguage',current)}catch(e){}
+   const btn=document.getElementById('sweetLanguageToggle');if(btn)btn.textContent='🌐';
  }
  window.toggleSweetAdminLanguage=function(){const menu=document.getElementById('sweetLanguageMenu'),btn=document.getElementById('sweetLanguageToggle');if(!menu||!btn)return;const opening=menu.classList.contains('hidden');menu.classList.toggle('hidden',!opening);btn.setAttribute('aria-expanded',String(opening))};
   window.setSweetAdminLanguage=function(lang){if(lang!=='en'&&lang!=='zh')return;current=lang;apply();const menu=document.getElementById('sweetLanguageMenu'),btn=document.getElementById('sweetLanguageToggle');if(menu)menu.classList.add('hidden');if(btn)btn.setAttribute('aria-expanded','false')};
@@ -729,18 +894,17 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
  document.addEventListener('DOMContentLoaded',function(){
    apply();
    const observer=new MutationObserver(records=>{
-     if(current!=='zh')return;
+     const map=current==='zh'?translations:reverse;
      for(const record of records){
        if(record.type==='childList')record.addedNodes.forEach(n=>{
-         if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);
-         else if(n.nodeType===Node.ELEMENT_NODE){
-           const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while((t=walker.nextNode()))translateTextNode(t);
-         }
+         if(n.nodeType===Node.TEXT_NODE){const next=translateString(n.nodeValue,map);if(next!==n.nodeValue)n.nodeValue=next;}
+         else if(n.nodeType===Node.ELEMENT_NODE)translateElement(n,map);
        });
-       else if(record.type==='characterData')translateTextNode(record.target);
+       else if(record.type==='characterData'){const next=translateString(record.target.nodeValue,map);if(next!==record.target.nodeValue)record.target.nodeValue=next;}
+       else if(record.type==='attributes'){const val=record.target.getAttribute(record.attributeName);if(val){const next=translateString(val,map);if(next!==val)record.target.setAttribute(record.attributeName,next);}}
      }
    });
-   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+   observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','alt']});
  });
 })();
 </script>
