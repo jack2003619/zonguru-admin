@@ -1053,9 +1053,12 @@ app.get('/api/main-admin/vip-channel/users', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   try {
     await ensureVipChannelPublicIds(vipChannelUserFilterForMain());
-    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone vipChannelPublicId currency balances balance frozenAmount creditPoints totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended bankAccounts createdAt').sort({ createdAt: -1 }).lean();
+    const users = await User.find({ role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('username email phone vipChannelPublicId currency balances balance frozenAmount creditPoints totalProfit vipLevel vipChannelProfitRate vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelJoinedAt vipChannelSuspended bankAccounts createdAt registrationIpHash').sort({ createdAt: -1 }).lean();
+    const duplicateRows=await User.aggregate([{$match:{role:'user',registrationIpHash:{$type:'string',$ne:''}}},{$group:{_id:'$registrationIpHash',count:{$sum:1}}},{$match:{count:{$gt:1}}}]);
+    const duplicateHashes=new Set(duplicateRows.map(row=>String(row._id)));
+    const safeUsers=users.map(({registrationIpHash,...user})=>({...user,duplicateRegistrationIp:!!registrationIpHash&&duplicateHashes.has(String(registrationIpHash))}));
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, users });
+    res.json({ success: true, users:safeUsers });
   } catch (error) {
     console.error('Main Admin VIP Channel users:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel users' });
