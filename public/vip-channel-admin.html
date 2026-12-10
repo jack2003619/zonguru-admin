@@ -152,7 +152,7 @@ function setAdminLoginMode(mode){
 }
 async function login(){
  try{
-  const isMain=adminLoginMode==='main';
+  const isMain=($('loginPanel')?.dataset.loginMode||adminLoginMode)==='main';
   const endpoint=isMain?'/api/admin/login':'/api/vip-channel-admin/login';
   const d=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw new Error(j.message||(isMain?'Main Admin login failed':'VIP Admin login failed'));return j});
   session={token:d.token,role:isMain?'main':'vip',admin:d.admin};
@@ -690,4 +690,40 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
 })();
 </script>
 
-<script src="./sweet-admin-premium.js?v=1"></script></body></html>
+<script src="./sweet-admin-premium.js?v=1"></script>
+<style id="sweet-login-mode-click-fix">
+#loginPanel{position:relative!important;z-index:99999!important;pointer-events:auto!important;isolation:isolate}
+#loginPanel .tabs,#loginPanel .tabs button{position:relative!important;z-index:100000!important;pointer-events:auto!important;touch-action:manipulation!important}
+#loginModeMain,#loginModeVip{min-height:44px!important;cursor:pointer!important}
+</style>
+<script id="sweet-login-mode-independent-handler">
+(function(){
+  function selectMode(mode){
+    var panel=document.getElementById('loginPanel');
+    var vip=document.getElementById('loginModeVip');
+    var main=document.getElementById('loginModeMain');
+    var hint=document.getElementById('loginModeHint');
+    var msg=document.getElementById('loginMsg');
+    if(!panel||!vip||!main)return;
+    panel.dataset.loginMode=mode;
+    vip.classList.toggle('active',mode==='vip');
+    main.classList.toggle('active',mode==='main');
+    if(hint)hint.textContent=mode==='main'
+      ?'Main Admin signs in with the ADMIN_USERNAME and ADMIN_PASSWORD configured on the VIP Admin API service in Render. If ADMIN_USERNAME is not set, the server default is admin.'
+      :'Sign in with your assigned VIP Admin account.';
+    if(msg)msg.classList.add('hidden');
+  }
+  document.addEventListener('click',function(event){
+    var button=event.target&&event.target.closest?event.target.closest('#loginModeMain,#loginModeVip'):null;
+    if(!button)return;
+    event.preventDefault();
+    event.stopPropagation();
+    selectMode(button.id==='loginModeMain'?'main':'vip');
+  },true);
+  document.addEventListener('DOMContentLoaded',function(){
+    var panel=document.getElementById('loginPanel');
+    if(panel&&!panel.dataset.loginMode)panel.dataset.loginMode='vip';
+  });
+})();
+</script>
+</body></html>
