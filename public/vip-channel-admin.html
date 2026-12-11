@@ -248,7 +248,54 @@ async function loadSweetNoticeHistory(){
  const prefix=sweetNoticePrefix();
  const [n,b]=await Promise.all([request(prefix+'notifications'),request(prefix+'bonuses')]);
  const notes=(n.notifications||[]).filter(x=>x.type==='admin_message').map(x=>({type:'Text notification',title:x.title||'System Notification',message:x.text||'',amount:'—',expiry:'—',createdAt:x.createdAt}));
- const bonuses=(b.bonuses||[]).map(x=>({type:'USD bonus',title:x.title||'Cash Bonus',message:x.message||'',amount:'
+ const bonuses=(b.bonuses||[]).map(x=>({type:'USD bonus',title:x.title||'Cash Bonus',message:x.message||'',amount:String.fromCharCode(36)+Number(x.amountUSD??x.amountUSDT??0).toFixed(2)+' USD',expiry:(x.status||'active')+' · '+(x.expiresAt?new Date(x.expiresAt).toLocaleString():'—'),createdAt:x.createdAt}));
+ const rows=[...notes,...bonuses].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).slice(0,100);
+ $('sweetNoticeHistoryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.type)+'</td><td><b>'+esc(x.title)+'</b><br><small>'+esc(x.message)+'</small></td><td>'+esc(x.amount)+'</td><td>'+esc(x.expiry)+'</td><td>'+esc(x.createdAt?new Date(x.createdAt).toLocaleString():'—')+'</td></tr>').join('')||'<tr><td colspan="5">No sent notifications or bonuses yet.</td></tr>';
+}
+async function loadSweetNoticePanel(){
+ $('notificationsPanel').classList.remove('hidden');
+ hide('sweetNoticeMsg');
+ try{
+  const path=session?.role==='main'?'/api/main-admin/vip-channel/users':'/api/vip-channel-admin/users';
+  const data=await request(path);
+  sweetNoticeUsers=data.users||[];
+  sweetNoticeSelectedIds.clear();
+  renderSweetNoticeRecipients();
+  toggleSweetNoticeRecipients();
+  await loadSweetNoticeHistory();
+  notice('sweetNoticeMsg','Loaded '+sweetNoticeUsers.length+' permitted user(s).','ok');
+ }catch(e){notice('sweetNoticeMsg',e.message,'bad')}
+}
+function openSweetNoticePanel(){
+ if(session?.role==='main'){showTab('notifications');return}
+ ['registrationRequests','vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipDepositSettings','notificationsPanel'].forEach(id=>$(id)?.classList.add('hidden'));
+ loadSweetNoticePanel();
+}
+async function sendSweetAdminNotice(){
+ const button=$('sweetNoticeSendButton'),kind=$('sweetNoticeType').value,target=$('sweetNoticeAudience').value;
+ const title=String($('sweetNoticeTitle').value||'').trim(),message=String($('sweetNoticeMessage').value||'').trim();
+ const userIds=Array.from(sweetNoticeSelectedIds);
+ if(!title)return notice('sweetNoticeMsg','Enter a notification title.','bad');
+ if(kind==='text'&&!message)return notice('sweetNoticeMsg','Enter a message for the text notification.','bad');
+ if(target==='selected'&&!userIds.length)return notice('sweetNoticeMsg','Select at least one user using the checkboxes.','bad');
+ let payload={title,message,target,userIds};
+ if(kind==='bonus'){
+  const amountUSD=Number($('sweetNoticeAmountUSD').value),expiryRaw=$('sweetNoticeExpiry').value;
+  const expiry=expiryRaw?new Date(expiryRaw):null;
+  if(!Number.isFinite(amountUSD)||amountUSD<=0||amountUSD>1000000)return notice('sweetNoticeMsg','Enter a valid USD bonus amount.','bad');
+  if(!expiry||!Number.isFinite(expiry.getTime())||expiry<=new Date())return notice('sweetNoticeMsg','Choose a future expiry date and time.','bad');
+  payload={...payload,amountUSD:Number(amountUSD.toFixed(2)),expiresAt:expiry.toISOString()};
+ }
+ button.disabled=true;button.textContent='Sending…';
+ try{
+  const path=sweetNoticePrefix()+(kind==='bonus'?'bonuses':'notifications');
+  const result=await request(path,{method:'POST',body:JSON.stringify(payload)});
+  notice('sweetNoticeMsg',(kind==='bonus'?'USD bonus sent':'System Notification sent')+' to '+Number(result.count||0)+' user(s).','ok');
+  $('sweetNoticeMessage').value='';
+  await loadSweetNoticeHistory();
+ }catch(e){notice('sweetNoticeMsg',e.message,'bad')}
+ finally{button.disabled=false;button.textContent='Send'}
+}
 let adminLoginMode='vip';
 function setAdminLoginMode(mode){
  adminLoginMode=mode==='main'?'main':'vip';
