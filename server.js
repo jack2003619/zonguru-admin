@@ -83,6 +83,7 @@ const msgSchema = new mongoose.Schema({
   text: String,
   image: { type: String, default: '' },
   read: { type: Boolean, default: false },
+  readByAdmins: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'messages', strict: false });
 
@@ -2705,10 +2706,55 @@ app.post('/api/admin/messages', auth, async (req, res) => {
   }
 });
 
+app.get('/api/admin/chat-notifications', auth, async (req, res) => {
+  try {
+    const users = await User.find(await scopedUserFilter(req)).select('_id').lean();
+    const userIds = users.map(user => user._id);
+    if (!userIds.length) {
+      res.set('Cache-Control', 'no-store');
+      return res.json({ success: true, unreadCount: 0, unreadConversations: 0, byUser: {} });
+    }
+    const adminId = String(req.admin.id);
+    const rows = await Message.aggregate([
+      { $match: { userId: { $in: userIds }, sender: 'user', readByAdmins: { $ne: adminId } } },
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $group: {
+        _id: '$userId',
+        unreadCount: { $sum: 1 },
+        latestAt: { $first: '$createdAt' },
+        latestText: { $first: '$text' },
+        latestImage: { $first: '$image' }
+      } }
+    ]);
+    const byUser = {};
+    let unreadCount = 0;
+    for (const row of rows) {
+      const id = String(row._id);
+      const count = Number(row.unreadCount || 0);
+      unreadCount += count;
+      byUser[id] = {
+        unreadCount: count,
+        latestAt: row.latestAt || null,
+        preview: String(row.latestText || (row.latestImage ? '📷 Image' : 'New message')).slice(0, 180)
+      };
+    }
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, unreadCount, unreadConversations: rows.length, byUser });
+  } catch (error) {
+    console.error('Customer service notifications:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load customer service notifications' });
+  }
+});
+
 app.get('/api/admin/chat/:userId', auth, async (req, res) => {
   try {
     const user = await findScopedUser(req, req.params.userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    const adminId = String(req.admin.id);
+    await Message.updateMany(
+      { userId: req.params.userId, sender: 'user', readByAdmins: { $ne: adminId } },
+      { $addToSet: { readByAdmins: adminId } }
+    );
     const messages = await Message.find({
       userId: req.params.userId,
       $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }]
