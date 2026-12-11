@@ -69,6 +69,7 @@ const productSchema = new mongoose.Schema({
 
 const txSchema = new mongoose.Schema({
   userId: mongoose.Schema.Types.ObjectId,
+  readByAdmins: { type: [String], default: [] },
   type: String,
   amount: Number,
   status: String,
@@ -83,7 +84,6 @@ const msgSchema = new mongoose.Schema({
   text: String,
   image: { type: String, default: '' },
   read: { type: Boolean, default: false },
-  readByAdmins: { type: [String], default: [] },
   readByAdmins: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'messages', strict: false });
@@ -3137,6 +3137,31 @@ async function vipChannelDashboardSummary(req, res, isMain) {
   }
 }
 
+async function vipChannelTransactionNotifications(req, res, isMain, markRead = false) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const users = await vipChannelListUsers(isMain, req);
+    const ids = users.map(u => u._id);
+    const adminKey = isMain ? 'main' : 'vip:' + String(req.vipChannelAdmin.id);
+    const filter = {
+      userId: { $in: ids },
+      type: { $in: ['deposit', 'withdrawal', 'withdraw'] },
+      readByAdmins: { $ne: adminKey }
+    };
+    if (markRead) {
+      if (ids.length) await Transaction.updateMany(filter, { $addToSet: { readByAdmins: adminKey } });
+      res.set('Cache-Control', 'no-store');
+      return res.json({ success: true });
+    }
+    const unreadCount = ids.length ? await Transaction.countDocuments(filter) : 0;
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, unreadCount });
+  } catch (error) {
+    console.error('VIP Channel transaction notifications:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load transaction notifications' });
+  }
+}
+
 async function vipChannelTransactions(req, res, isMain) {
   try {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
@@ -3226,6 +3251,10 @@ app.post('/api/vip-channel-admin/transactions/:id/reject', vipChannelAdminAuth, 
 app.get('/api/main-admin/vip-channel/dashboard-summary', auth, (req, res) => vipChannelDashboardSummary(req, res, true));
 app.get('/api/vip-channel-admin/dashboard-summary', vipChannelAdminAuth, (req, res) => vipChannelDashboardSummary(req, res, false));
 
+app.get('/api/main-admin/vip-channel/transactions/notifications', auth, (req, res) => vipChannelTransactionNotifications(req, res, true));
+app.post('/api/main-admin/vip-channel/transactions/read', auth, (req, res) => vipChannelTransactionNotifications(req, res, true, true));
+app.get('/api/vip-channel-admin/transactions/notifications', vipChannelAdminAuth, (req, res) => vipChannelTransactionNotifications(req, res, false));
+app.post('/api/vip-channel-admin/transactions/read', vipChannelAdminAuth, (req, res) => vipChannelTransactionNotifications(req, res, false, true));
 app.get('/api/main-admin/vip-channel/transactions/:id/proof', auth, (req, res) => vipChannelTransactionProof(req, res, true));
 app.get('/api/vip-channel-admin/transactions/:id/proof', vipChannelAdminAuth, (req, res) => vipChannelTransactionProof(req, res, false));
 app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
@@ -3238,6 +3267,21 @@ const server = app.listen(PORT, () => console.log(`Sweet admin server running on
 mongoose.connect(MONGO_URL)
   .then(async () => {
     console.log('MongoDB connected successfully');
+    try {
+      const notificationMigration = await PlatformSetting.findOne({ key: 'vip_transaction_notifications_initialized' }).lean();
+      if (!notificationMigration) {
+        const vipAdmins = await VipChannelAdmin.find({}).select('_id').lean();
+        const adminReadKeys = ['main', ...vipAdmins.map(admin => 'vip:' + String(admin._id))];
+        await Transaction.updateMany(
+          { type: { $in: ['deposit', 'withdrawal', 'withdraw'] } },
+          { $addToSet: { readByAdmins: { $each: adminReadKeys } } }
+        );
+        await PlatformSetting.create({ key: 'vip_transaction_notifications_initialized', value: true, updatedAt: new Date() });
+        console.log('Sweet VIP transaction notification baseline initialized');
+      }
+    } catch (notificationMigrationError) {
+      console.error('Sweet VIP transaction notification initialization failed:', notificationMigrationError.message);
+    }
     try {
       await ensureVipChannelPublicIds(vipChannelUserFilterForMain());
       console.log('Sweet VIP Channel public user ID migration completed');
