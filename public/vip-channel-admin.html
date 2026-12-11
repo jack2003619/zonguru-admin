@@ -322,7 +322,7 @@ async function editPolicy(id){const a=admins.find(x=>x.id===id);if(!a)return;con
 function renderMainUsers(users){
  window._mainUsers=Array.isArray(users)?users:[];
  $('mainUsersRows').innerHTML=window._mainUsers.map(u=>'<tr data-search="'+esc([u.username,u.vipChannelPublicId,u.email,u.phone].join(' '))+'">'+
- '<td><b>'+esc(u.username)+'</b><br><small>ID: '+esc(String(u.vipChannelPublicId||'—'))+'</small>'+(u.duplicateRegistrationIp?'<br><span class="pill off" style="background:#541d26;color:#ffc2c8;border:1px solid #b94a56">ထပ်နေသော IP လိပ်စာ</span>':'')+'</td>'+
+ '<td><b>'+esc(u.username)+'</b><br><small>ID: '+esc(String(u.vipChannelPublicId||'—'))+'</small>'+(u.duplicateRegistrationIp?'<br><span class="pill off" style="background:#541d26;color:#ffc2c8;border:1px solid #b94a56">Duplicate IP Address</span>':'')+'</td>'+
  '<td>'+esc(u.email||'')+'<br>'+esc(u.phone||'')+'</td>'+
  '<td>'+esc(u.vipChannelOwnerAdminUsername||u.vipChannelOwnerAdminId||'Unassigned')+'</td>'+
  '<td>'+fmtBalance(u)+'</td>'+
@@ -812,7 +812,7 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
  "Main Admin only. Updated addresses apply to every VIP Channel user on the deposit page. Zonguru main-platform deposit settings remain separate.":"仅限主管理员。更新后的地址将应用于所有 VIP Channel 用户的充值页面。Zonguru 主平台充值设置保持独立。",
  "Save Deposit Addresses":"保存充值地址","My VIP Channel Users":"我的 VIP Channel 用户",
  "My Users' Activation Records":"我的用户激活记录","My Users' Deposit & Withdrawal Transactions":"我的用户充值与提现交易",
- "User":"用户","Email / Phone":"邮箱 / 手机号","VIP Admin":"VIP 管理员","Balance":"余额",
+ "User":"用户","Email / Phone":"邮箱 / 手机号","VIP Admin":"VIP 管理员","Balance":"余额","Duplicate IP Address":"重复 IP 地址",
  "Balance + / − (USDT)":"余额 + / − (USDT)","Frozen Amount":"冻结金额","Frozen Amount (USDT)":"冻结金额 (USDT)",
  "Credit Points":"积分","Profit %":"利润率 %","Profit":"利润","VIP Level":"VIP 等级","VIP":"VIP",
  "Bank Accounts":"银行账户","Account Security":"账户安全","Registered":"注册时间","Reassign":"重新分配",
