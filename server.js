@@ -2708,11 +2708,11 @@ app.post('/api/admin/messages', auth, async (req, res) => {
 
 app.get('/api/admin/chat-notifications', auth, async (req, res) => {
   try {
-    const users = await User.find(await scopedUserFilter(req)).select('_id').lean();
+    const users = await User.find(await scopedUserFilter(req)).select('_id username email phone').lean();
     const userIds = users.map(user => user._id);
     if (!userIds.length) {
       res.set('Cache-Control', 'no-store');
-      return res.json({ success: true, unreadCount: 0, unreadConversations: 0, byUser: {} });
+      return res.json({ success: true, users, unreadCount: 0, unreadConversations: 0, byUser: {} });
     }
     const adminId = String(req.admin.id);
     const rows = await Message.aggregate([
@@ -2739,7 +2739,7 @@ app.get('/api/admin/chat-notifications', auth, async (req, res) => {
       };
     }
     res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, unreadCount, unreadConversations: rows.length, byUser });
+    return res.json({ success: true, users, unreadCount, unreadConversations: rows.length, byUser });
   } catch (error) {
     console.error('Customer service notifications:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load customer service notifications' });
