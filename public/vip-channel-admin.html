@@ -569,7 +569,7 @@ async function loadVipChatUsers(){
 function renderVipChatUsers(){
   const q=String($('vipChatSearch')?.value||'').trim().toLowerCase();
   const rows=vipChatUsers.filter(u=>String(u.username||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.phone||'').toLowerCase().includes(q));
-  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\\')"><b>'+esc(u.username||'User')+'</b>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'<small>'+esc(u.email||u.phone||u._id)+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
+  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\')"><b>'+esc(u.username||'User')+'</b>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'<small>'+esc(u.email||u.phone||u._id)+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
 }
 async function openVipChatUser(userId){
   selectedVipChatUser=vipChatUsers.find(u=>String(u._id)===String(userId));
