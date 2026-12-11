@@ -94,7 +94,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </form><div id="loginMsg" class="notice hidden" role="alert" aria-live="polite"></div>
 </section>
 <section id="appPanel" class="hidden">
-<div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="registration-requests" onclick="showTab('registration-requests')">Registration Requests</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions</button><button data-tab="chat" onclick="showTab('chat')">Customer Service <span id="mainChatBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel" onclick="showVipRegistrationPanel('vipInvitePanel')">Invite Code &amp; Support</a><a href="#vipUsers" onclick="showVipRegistrationPanel('vipUsers')">My Users</a><button type="button" onclick="loadVipRegistrationRequests()">Registration Requests</button><a href="#vipActivations" onclick="showVipRegistrationPanel('vipActivations')">Activation Records</a><a href="#vipTransactions" onclick="showVipRegistrationPanel('vipTransactions')">Transactions</a><button type="button" onclick="openVipChatPanel()">Customer Service <span id="vipChatBadge" class="chat-notification-badge hidden">0</span></button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
+<div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="registration-requests" onclick="showTab('registration-requests')">Registration Requests</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions <span id="mainTransactionBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="chat" onclick="showTab('chat')">Customer Service <span id="mainChatBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel" onclick="showVipRegistrationPanel('vipInvitePanel')">Invite Code &amp; Support</a><a href="#vipUsers" onclick="showVipRegistrationPanel('vipUsers')">My Users</a><button type="button" onclick="loadVipRegistrationRequests()">Registration Requests</button><a href="#vipActivations" onclick="showVipRegistrationPanel('vipActivations')">Activation Records</a><a href="#vipTransactions" onclick="openVipTransactions()">Transactions <span id="vipTransactionBadge" class="chat-notification-badge hidden">0</span></a><button type="button" onclick="openVipChatPanel()">Customer Service <span id="vipChatBadge" class="chat-notification-badge hidden">0</span></button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
 <div class="panel dashboard-stats-panel"><div class="dashboard-heading"><div><h2>Dashboard Overview</h2><p class="muted">Sweet VIP Channel administration</p></div><span class="dashboard-role" id="dashboardRole">ADMIN</span></div><div class="statgrid" id="stats"></div></div>
 <section id="brandingPanel" class="panel hidden"><h2>Platform Name &amp; Logo</h2><p class="muted">Change the name and logo displayed on the Sweet login, registration and platform pages.</p><div class="grid"><div class="field"><label>Platform name (2–40 characters)</label><input id="platformBrandName" maxlength="40" value="Sweet"></div><div class="field"><label>Logo image (PNG/JPG/WEBP/GIF, max 2 MB)</label><input id="platformBrandFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div></div><div id="platformBrandPreview" style="margin-top:14px;width:min(100%,280px);height:100px;border-radius:12px;background:#5b0018;display:flex;align-items:center;justify-content:center;color:#fff8ef;font:bold 38px Georgia,serif;overflow:hidden">Sweet</div><div class="actions"><button class="primary" type="button" onclick="saveBranding()">Save Platform Branding</button><button type="button" onclick="loadBranding()">Reload</button></div><div id="platformBrandMsg" class="notice hidden"></div></section>
 
@@ -222,8 +222,8 @@ async function login(){
  }
 }
 $('adminLoginForm')?.addEventListener('submit',function(event){event.preventDefault();login()});
-function logout(){stopVipChatPolling();stopVipChatNotificationPolling();session=null;sessionStorage.removeItem('vipChannelAdminSession');document.body.classList.remove('role-main','role-vip');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
-function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('dashboardRole').textContent=session.role==='main'?'MAIN ADMIN':'VIP ADMIN';document.body.classList.toggle('role-main',session.role==='main');document.body.classList.toggle('role-vip',session.role==='vip');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('mainTabs').classList.toggle('hidden',session.role!=='main');$('vipTabs').classList.toggle('hidden',session.role!=='vip');startVipChatNotificationPolling();if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
+function logout(){stopVipChatPolling();stopVipChatNotificationPolling();stopVipTransactionNotificationPolling();session=null;sessionStorage.removeItem('vipChannelAdminSession');document.body.classList.remove('role-main','role-vip');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
+function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('dashboardRole').textContent=session.role==='main'?'MAIN ADMIN':'VIP ADMIN';document.body.classList.toggle('role-main',session.role==='main');document.body.classList.toggle('role-vip',session.role==='vip');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('mainTabs').classList.toggle('hidden',session.role!=='main');$('vipTabs').classList.toggle('hidden',session.role!=='vip');startVipChatNotificationPolling();startVipTransactionNotificationPolling();if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){
  ['dashboard','admins','users','registration-requests','activations','transactions','chat','media','deposit'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});
  ['mainAdmins','mainUsers','registrationRequests','mainActivations','mainTransactions','mainChat','vipMedia','mainDepositSettings'].forEach(x=>$(x).classList.add('hidden'));
@@ -508,6 +508,36 @@ async function openVipUserHistory(userId){
 }
 
 let vipChatUsers=[],selectedVipChatUser=null,vipChatPollTimer=null,vipChatNotificationTimer=null,vipChatBusy=false,vipChatNotificationCount=0;
+let vipTransactionNotificationTimer=null;
+function updateVipTransactionBadges(count){
+ const value=Math.max(0,Number(count||0));
+ ['mainTransactionBadge','vipTransactionBadge'].forEach(id=>{
+  const badge=$(id);if(!badge)return;
+  badge.textContent=value>99?'99+':String(value);
+  badge.classList.toggle('hidden',value<=0);
+ });
+}
+async function refreshVipTransactionNotifications(){
+ if(!session?.token)return;
+ try{
+  const base=session.role==='main'?'/api/main-admin/vip-channel/transactions':'/api/vip-channel-admin/transactions';
+  const data=await request(base+'/notifications');
+  updateVipTransactionBadges(data.unreadCount||0);
+ }catch(error){console.warn('Sweet VIP transaction notification refresh failed:',error.message)}
+}
+function startVipTransactionNotificationPolling(){
+ if(vipTransactionNotificationTimer)clearInterval(vipTransactionNotificationTimer);
+ refreshVipTransactionNotifications();
+ vipTransactionNotificationTimer=setInterval(refreshVipTransactionNotifications,10000);
+}
+function stopVipTransactionNotificationPolling(){
+ if(vipTransactionNotificationTimer){clearInterval(vipTransactionNotificationTimer);vipTransactionNotificationTimer=null}
+ updateVipTransactionBadges(0);
+}
+function openVipTransactions(){
+ showVipRegistrationPanel('vipTransactions');
+ loadTransactions();
+}
 function updateVipChatBadges(count){
   vipChatNotificationCount=Math.max(0,Number(count||0));
   ['mainChatBadge','vipChatBadge'].forEach(id=>{
@@ -621,10 +651,12 @@ function filterVipTable(inputId,tbodyId){
 async function loadTransactions(){
  try{
   const main=session?.role==='main',path=main?'/api/main-admin/vip-channel/transactions':'/api/vip-channel-admin/transactions';
-  const d=await request(path),items=(d.transactions||[]).filter(t=>['deposit','withdrawal'].includes(String(t.type)));
+  await request(path+'/read',{method:'POST',body:'{}'});
+  const d=await request(path),items=(d.transactions||[]).filter(t=>['deposit','withdrawal','withdraw'].includes(String(t.type).toLowerCase()));
   const target=main?'mainTransactionRows':'vipTransactionRows';
   $(target).innerHTML=items.map(t=>'<tr data-search="'+esc([t.username,t.userPublicId,t.email,t.phone].join(' '))+'"><td>'+esc(t.username||'—')+'<br><small>ID: '+esc(String(t.userPublicId||'—'))+'</small></td>'+(main?'<td>'+esc(t.vipAdmin||'—')+'</td>':'')+'<td>'+esc(t.type)+'</td><td>'+Number(t.amount||0).toFixed(2)+' '+esc(t.currency||'USDT')+'</td><td>'+esc(t.method||'—')+'</td><td>'+esc(t.note||t.details?.bankName||t.details?.network||'—')+'</td><td><span class="pill">'+esc(t.status||'pending')+'</span></td><td>'+fmtDate(t.createdAt)+'</td><td>'+(t.type==='deposit'&&t.hasProof?'<button type="button" class="primary" onclick="viewDepositProof(\''+esc(t._id)+'\')">View</button>':'—')+'</td><td>'+(t.status==='pending'?'<div class="actions"><button class="primary" onclick="reviewTransaction(\''+t._id+'\',\'approve\')">Approve</button><button class="danger" onclick="reviewTransaction(\''+t._id+'\',\'reject\')">Reject</button></div>':'—')+'</td></tr>').join('')||'<tr><td colspan="'+(main?10:9)+'">No deposit or withdrawal transactions.</td></tr>';
   filterVipTable(main?'mainTransactionsSearch':'vipTransactionsSearch',target);
+  await refreshVipTransactionNotifications();
  }catch(e){notice('globalMsg',e.message,'bad')}
 }
 async function viewDepositProof(id){
