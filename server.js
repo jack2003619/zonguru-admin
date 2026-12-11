@@ -84,6 +84,7 @@ const msgSchema = new mongoose.Schema({
   image: { type: String, default: '' },
   read: { type: Boolean, default: false },
   readByAdmins: { type: [String], default: [] },
+  readByAdmins: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'messages', strict: false });
 
@@ -2695,9 +2696,9 @@ app.post('/api/admin/messages', auth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'User and message are required' });
     if (text.length > 2000)
       return res.status(400).json({ success: false, message: 'Message is too long' });
-    const user = await User.findOne({ _id: userId, role: 'user' });
+    const user = await findScopedUser(req, userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-    const message = await Message.create({ userId: user._id, subject: 'Customer Service', sender: 'admin', text, read: false });
+    const message = await Message.create({ userId, subject: 'Customer Service', sender: 'admin', text, read: false });
     await audit(req.admin, 'MESSAGE_SEND', text, { targetUserId: user._id });
     res.status(201).json({ success: true, message });
   } catch (error) {
@@ -2708,18 +2709,11 @@ app.post('/api/admin/messages', auth, async (req, res) => {
 
 app.get('/api/admin/chat-notifications', auth, async (req, res) => {
   try {
-    // Customer Service is shared by Main Admin and every Second Admin.
-    // Only expose users who already have a support conversation.
-    const conversationUserIds = await Message.distinct('userId', {
-      $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }]
-    });
-    const users = conversationUserIds.length
-      ? await User.find({ role: 'user', _id: { $in: conversationUserIds } }).select('_id username email phone').lean()
-      : [];
+    const users = await User.find(await scopedUserFilter(req)).select('_id').lean();
     const userIds = users.map(user => user._id);
     if (!userIds.length) {
       res.set('Cache-Control', 'no-store');
-      return res.json({ success: true, users, unreadCount: 0, unreadConversations: 0, byUser: {} });
+      return res.json({ success: true, unreadCount: 0, unreadConversations: 0, byUser: {} });
     }
     const adminId = String(req.admin.id);
     const rows = await Message.aggregate([
@@ -2746,7 +2740,7 @@ app.get('/api/admin/chat-notifications', auth, async (req, res) => {
       };
     }
     res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, users, unreadCount, unreadConversations: rows.length, byUser });
+    return res.json({ success: true, unreadCount, unreadConversations: rows.length, byUser });
   } catch (error) {
     console.error('Customer service notifications:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load customer service notifications' });
@@ -2755,8 +2749,7 @@ app.get('/api/admin/chat-notifications', auth, async (req, res) => {
 
 app.get('/api/admin/chat/:userId', auth, async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: 'Invalid user ID' });
-    const user = await User.findOne({ _id: req.params.userId, role: 'user' });
+    const user = await findScopedUser(req, req.params.userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     const adminId = String(req.admin.id);
     await Message.updateMany(
@@ -2788,8 +2781,7 @@ app.post('/api/admin/chat/:userId/reply', auth, async (req, res) => {
     const text = String(req.body?.text || '').trim();
     if (!text) return res.status(400).json({ success: false, message: 'Reply is required' });
     if (text.length > 2000) return res.status(400).json({ success: false, message: 'Reply is too long' });
-    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: 'Invalid user ID' });
-    const user = await User.findOne({ _id: req.params.userId, role: 'user' });
+    const user = await findScopedUser(req, req.params.userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     const message = await Message.create({
       userId: user._id, subject: 'Customer Service', sender: 'admin', text, read: false
