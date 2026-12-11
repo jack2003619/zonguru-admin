@@ -412,7 +412,7 @@ function showVipRegistrationPanel(id){
  $(id)?.classList.remove('hidden');
 }
 async function loadVipRegistrationRequests(){
- ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipDepositSettings'].forEach(id=>$(id)?.classList.add('hidden'));
+ ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipDepositSettings','notificationsPanel'].forEach(id=>$(id)?.classList.add('hidden'));
  $('registrationRequests').classList.remove('hidden');
  try{const d=await request('/api/vip-channel-admin/registration-requests');renderRegistrationRequests(d.requests||[],'vip');}
  catch(e){notice('registrationRequestMsg',e.message,'bad')}
@@ -1388,7 +1388,7 @@ function showVipRegistrationPanel(id){
  $(id)?.classList.remove('hidden');
 }
 async function loadVipRegistrationRequests(){
- ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipDepositSettings'].forEach(id=>$(id)?.classList.add('hidden'));
+ ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipDepositSettings','notificationsPanel'].forEach(id=>$(id)?.classList.add('hidden'));
  $('registrationRequests').classList.remove('hidden');
  try{const d=await request('/api/vip-channel-admin/registration-requests');renderRegistrationRequests(d.requests||[],'vip');}
  catch(e){notice('registrationRequestMsg',e.message,'bad')}
