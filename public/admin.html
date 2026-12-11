@@ -505,7 +505,7 @@ body{min-width:320px}
 
 <div id="proofModal" class="modal" onclick="if(event.target===this)closeProof()"><div class="modalbox" style="width:min(900px,100%);max-height:94vh"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px"><h3>Deposit Payment Screenshot</h3><button class="secondary" onclick="closeProof()">Close</button></div><div id="proofModalMsg" class="muted"></div><img id="proofModalImage" alt="Deposit payment proof" style="display:none;max-width:100%;max-height:75vh;object-fit:contain;margin:0 auto;border:1px solid #eee;border-radius:10px"></div></div>
 <script>
-const API='https://zonguru-vip-staging-admin-api.onrender.com';let token=localStorage.getItem('zonguru_admin_token')||'';let liveActivityItems=[],editingLiveActivityId=null;let users=[],products=[],selected=null,chatSelected=null,chatList=[],currentAdmin=null,secondAdmins=[],inviteCodes=[];
+const API='https://zonguru-vip-staging-backend.onrender.com';let token=localStorage.getItem('zonguru_admin_token')||'';let liveActivityItems=[],editingLiveActivityId=null;let users=[],products=[],selected=null,chatSelected=null,chatList=[],currentAdmin=null,secondAdmins=[],inviteCodes=[];
 const currencyRates={USDT:1,USD:1,MXN:18.5,EUR:0.86,GBP:0.75,CAD:1.38,AUD:1.51,JPY:148,CNY:7.1,SGD:1.28,THB:32.5,MYR:4.25,BRL:5.35,INR:88,EGP:51.75,ARS:1400,PKR:280};
 const currencyLabels={USDT:'USDT',USD:'USD',MXN:'MXN',EUR:'EUR',GBP:'GBP',CAD:'CAD',AUD:'AUD',JPY:'JPY',CNY:'CNY',SGD:'SGD',THB:'THB',MYR:'MYR',BRL:'BRL',INR:'INR',EGP:'EGP',ARS:'ARS',PKR:'PKR'};
 function initAdminCurrencyConverter(){
@@ -714,7 +714,7 @@ async function start(){
     if(sub) sub.textContent=roleLabel+' · '+displayName;
     $('login').classList.add('hidden');$('app').classList.remove('hidden');
     await tab('dashboard');
-    if(!chatPollStarted){chatPollStarted=true;await loadChatUsers();setInterval(async()=>{if(token&&!$('app').classList.contains('hidden')){if(!$('chat').classList.contains('hidden')&&chatSelected)await loadConversation();await loadChatUsers()}},10000)}
+    if(!chatPollStarted){chatPollStarted=true;await loadChatUsers();setInterval(()=>{if(token&&!$('app').classList.contains('hidden'))loadChatUsers()},10000)}
   }catch(e){throw Error('Login could not finish: '+(e.message||'admin session check failed'));}
 }
 function tab(t){
@@ -1163,8 +1163,9 @@ async function saveProduct(){const id=$('pid').value;const body={name:$('pn').va
 let chatLastByUser={},chatNewUsers={},chatUnreadCount=0,chatPollStarted=false;
 async function loadChatUsers(){
  try{
-  const noticeData=await api('/api/admin/chat-notifications');
-  chatList=noticeData.users||[];
+  const results=await Promise.all([api('/api/admin/users'),api('/api/admin/chat-notifications')]);
+  const userData=results[0],noticeData=results[1];
+  chatList=userData.users||[];
   const byUser=noticeData.byUser||{};
   chatLastByUser={};chatNewUsers={};
   chatList.forEach(function(user){
