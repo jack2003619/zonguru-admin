@@ -3006,11 +3006,33 @@ async function vipChannelChatList(req, res, isMain) {
   try {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
     const users = await vipChannelListUsers(isMain, req);
+    const ids = users.map(u => u._id);
+    const adminId = String(isMain ? req.admin.id : req.vipChannelAdmin.id);
+    const [latestRows, unreadRows] = ids.length ? await Promise.all([
+      Message.aggregate([
+        { $match: { userId: { $in: ids }, $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }] } },
+        { $sort: { createdAt: -1, _id: -1 } },
+        { $group: { _id: '$userId', latestMessage: { $first: { text: '$text', image: '$image', sender: '$sender', createdAt: '$createdAt' } } } }
+      ]),
+      Message.aggregate([
+        { $match: { userId: { $in: ids }, sender: 'user', readByAdmins: { $ne: adminId } } },
+        { $group: { _id: '$userId', unreadCount: { $sum: 1 } } }
+      ])
+    ]) : [[], []];
+    const latestByUser = new Map(latestRows.map(row => [String(row._id), row.latestMessage]));
+    const unreadByUser = new Map(unreadRows.map(row => [String(row._id), Number(row.unreadCount || 0)]));
+    const chats = users.map(u => {
+      const unreadCount = unreadByUser.get(String(u._id)) || 0;
+      const latestMessage = latestByUser.get(String(u._id)) || null;
+      return {
+        userId: String(u._id), username: u.username || '', email: u.email || '', phone: u.phone || '',
+        vipAdmin: u.vipChannelOwnerAdminUsername || '', latestMessage, unreadCount, unread: unreadCount > 0
+      };
+    });
+    const unreadCount = chats.reduce((sum, chat) => sum + chat.unreadCount, 0);
+    const unreadConversations = chats.filter(chat => chat.unread).length;
     res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, chats: users.map(u => ({
-      userId: String(u._id), username: u.username || '', email: u.email || '', phone: u.phone || '',
-      vipAdmin: u.vipChannelOwnerAdminUsername || '', latestMessage: null, unread: 0
-    })) });
+    return res.json({ success: true, chats, unreadCount, unreadConversations });
   } catch (error) {
     console.error('VIP Channel chat inbox:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load VIP Channel chats' });
@@ -3021,8 +3043,13 @@ async function vipChannelChatThread(req, res, userId, isMain) {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
     const user = await vipChannelScopedUser(req, userId, isMain);
     if (!user) return res.status(404).json({ success: false, message: 'VIP Channel user not found' });
-    await Message.updateMany({ userId: user._id, sender: 'user', read: false }, { $set: { read: true } });
+    const adminId = String(isMain ? req.admin.id : req.vipChannelAdmin.id);
+    await Message.updateMany(
+      { userId: user._id, sender: 'user', readByAdmins: { $ne: adminId } },
+      { $addToSet: { readByAdmins: adminId }, $set: { read: true } }
+    );
     const messages = await Message.find({ userId: user._id, $or: [{ subject: 'Customer Service' }, { sender: 'admin' }, { sender: 'user' }] }).sort({ createdAt: 1 }).limit(2000).lean();
+    res.set('Cache-Control', 'no-store');
     return res.json({ success: true, user, messages });
   } catch (error) {
     console.error('VIP Channel chat thread:', error.message);
