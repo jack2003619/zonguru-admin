@@ -371,7 +371,13 @@ body{min-width:320px}
  <div class="field"><label>Expiry date and time</label><input id="bonusExpiry" type="datetime-local"></div>
  <div class="field"><label>Recipients</label><select id="bonusAudience" onchange="toggleBonusRecipients()"><option value="all">All Users</option><option value="selected">Selected Users</option></select></div>
 </div>
-<div id="bonusRecipientsWrap" class="field hidden"><label>Select users</label><select id="bonusRecipients" multiple size="7" style="width:100%;border:1px solid #ddd6ee;border-radius:9px;padding:8px;min-height:140px"></select></div>
+<div id="bonusRecipientsWrap" class="field hidden" style="margin-top:10px">
+ <label>Find and select users</label>
+ <input id="bonusUserSearch" type="search" placeholder="Search username, email, phone or user ID..." oninput="renderBonusRecipients()" style="width:100%;border:1px solid #ddd6ee;border-radius:9px;padding:11px;margin:6px 0">
+ <div class="actions" style="margin:6px 0"><button type="button" class="secondary" onclick="selectVisibleBonusUsers(true)">Select visible</button><button type="button" class="secondary" onclick="selectVisibleBonusUsers(false)">Clear visible</button></div>
+ <div id="bonusRecipientsList" style="max-height:230px;overflow:auto;border:1px solid #e5e0ef;border-radius:10px;padding:8px;background:#fff"></div>
+ <div id="bonusRecipientsCount" class="small" style="margin-top:7px">0 users selected</div>
+</div>
 <div class="field"><label>Message (optional)</label><textarea id="bonusMessage" rows="3" maxlength="2000" placeholder="A bonus is available for you to claim."></textarea></div>
 <div class="actions"><button class="primary" onclick="sendBonus()">Send Cash Bonus</button><button class="secondary" onclick="sendAdminNotification()">Send Text Notification</button><button class="secondary" onclick="loadBonuses()">Refresh Bonus History</button></div>
 <div id="bonusMsg"></div>
@@ -720,7 +726,7 @@ async function start(){
 function tab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.t===t));
   ['dashboard','users','transactions','announcements','products','liveActivities','chat','audits','admins','platform','eventsSettings','vipChannel','bonuses','activationProfit','currencyRatesPage'].forEach(x=>$(x).classList.toggle('hidden',x!==t));
-  if(t==='activationProfit')loadActivationProfitRate();if(t==='dashboard')loadDashboard();if(t==='users')loadUsers();if(t==='bonuses'){populateBonusRecipients();loadBonuses();}if(t==='announcements')loadAnnouncements();if(t==='transactions'){loadTx().then(()=>markTransactionsSeen());}if(t==='platform'){loadDepositAddresses();loadTelegramSupport();loadPlatformBranding();}if(t==='eventsSettings')loadEventsContent();if(t==='vipChannel')loadVipChannelAdmin();if(t==='products')loadProducts();if(t==='liveActivities')loadLiveActivitiesAdmin();if(t==='chat')loadChatUsers();if(t==='audits')loadAudits();if(t==='admins')loadAdminManagement();
+  if(t==='activationProfit')loadActivationProfitRate();if(t==='dashboard')loadDashboard();if(t==='users')loadUsers();if(t==='bonuses'){loadUsers().then(()=>populateBonusRecipients());loadBonuses();}if(t==='announcements')loadAnnouncements();if(t==='transactions'){loadTx().then(()=>markTransactionsSeen());}if(t==='platform'){loadDepositAddresses();loadTelegramSupport();loadPlatformBranding();}if(t==='eventsSettings')loadEventsContent();if(t==='vipChannel')loadVipChannelAdmin();if(t==='products')loadProducts();if(t==='liveActivities')loadLiveActivitiesAdmin();if(t==='chat')loadChatUsers();if(t==='audits')loadAudits();if(t==='admins')loadAdminManagement();
 }
 
 async function loadActivationProfitRate(){try{const d=await api('/api/admin/vip-channel/activation-settings');$('activationProfitRate').value=String(d.rate);msg('activationProfitMsg','Current Activation Profit: '+d.rate+'%',true)}catch(e){msg('activationProfitMsg',e.message)}}
@@ -854,13 +860,44 @@ async function loadDashboard(){
   setDashboardTrendUnavailable('dashIncomeTrend');setDashboardTrendUnavailable('dashDepositsTrend');setDashboardTrendUnavailable('dashWithdrawalsTrend');
  }
 }
+let bonusSelectedUserIds=new Set();
 function populateBonusRecipients(){
- const sel=$('bonusRecipients');if(!sel)return;
- sel.innerHTML=users.map(u=>'<option value="'+esc(uid(u))+'">'+esc(u.username||uid(u))+' · '+esc(u.phone||u.email||'')+'</option>').join('');
+ bonusSelectedUserIds=new Set();
+ renderBonusRecipients();
 }
-function toggleBonusRecipients(){$('bonusRecipientsWrap').classList.toggle('hidden',$('bonusAudience').value!=='selected')}
+function renderBonusRecipients(){
+ const host=$('bonusRecipientsList');if(!host)return;
+ const q=String($('bonusUserSearch')?.value||'').trim().toLowerCase();
+ const shown=users.filter(u=>(String(u.username||'')+' '+String(u.email||'')+' '+String(u.phone||'')+' '+uid(u)).toLowerCase().includes(q));
+ host.innerHTML=shown.map(u=>{
+  const id=uid(u),checked=bonusSelectedUserIds.has(id);
+  const label=(u.username||id)+' · '+(u.phone||u.email||id);
+  return '<label style="display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid #f0edf5;cursor:pointer"><input type="checkbox" data-bonus-user-id="'+esc(id)+'" '+(checked?'checked':'')+' onchange="toggleBonusRecipient(this)" style="width:18px;height:18px;flex:0 0 18px"><span style="min-width:0;overflow-wrap:anywhere"><b>'+esc(u.username||id)+'</b><br><span class="small">'+esc(label)+'</span></span></label>';
+ }).join('')||'<div class="small" style="padding:12px">No matching users.</div>';
+ updateBonusRecipientsCount();
+}
+function toggleBonusRecipient(input){
+ const id=String(input?.dataset?.bonusUserId||'');if(!id)return;
+ if(input.checked)bonusSelectedUserIds.add(id);else bonusSelectedUserIds.delete(id);
+ updateBonusRecipientsCount();
+}
+function selectVisibleBonusUsers(checked){
+ document.querySelectorAll('#bonusRecipientsList [data-bonus-user-id]').forEach(input=>{
+  input.checked=checked;const id=String(input.dataset.bonusUserId||'');
+  if(checked)bonusSelectedUserIds.add(id);else bonusSelectedUserIds.delete(id);
+ });
+ updateBonusRecipientsCount();
+}
+function updateBonusRecipientsCount(){
+ const el=$('bonusRecipientsCount');if(el)el.textContent=bonusSelectedUserIds.size+' user(s) selected';
+}
+function toggleBonusRecipients(){
+ const show=$('bonusAudience').value==='selected';
+ $('bonusRecipientsWrap').classList.toggle('hidden',!show);
+ if(show)renderBonusRecipients();
+}
 async function sendAdminNotification(){
- const target=$('bonusAudience').value,userIds=Array.from($('bonusRecipients').selectedOptions).map(o=>o.value);
+ const target=$('bonusAudience').value,userIds=Array.from(bonusSelectedUserIds);
  const message=String($('bonusMessage').value||'').trim();
  if(!message){msg('bonusMsg','Enter a notification message');return}
  if(target==='selected'&&!userIds.length){msg('bonusMsg','Select at least one user');return}
@@ -869,7 +906,7 @@ async function sendAdminNotification(){
 }
 async function sendBonus(){
  const amount=Number($('bonusAmount').value),expiry=$('bonusExpiry').value,target=$('bonusAudience').value;
- const userIds=Array.from($('bonusRecipients').selectedOptions).map(o=>o.value);
+ const userIds=Array.from(bonusSelectedUserIds);
  if(!Number.isFinite(amount)||amount<=0){msg('bonusMsg','Enter a valid amount in USDT');return}
  if(!expiry||new Date(expiry)<=new Date()){msg('bonusMsg','Choose a future expiry date and time');return}
  if(target==='selected'&&!userIds.length){msg('bonusMsg','Select at least one user');return}
