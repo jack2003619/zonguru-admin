@@ -1163,9 +1163,8 @@ async function saveProduct(){const id=$('pid').value;const body={name:$('pn').va
 let chatLastByUser={},chatNewUsers={},chatUnreadCount=0,chatPollStarted=false;
 async function loadChatUsers(){
  try{
-  const results=await Promise.all([api('/api/admin/users'),api('/api/admin/chat-notifications')]);
-  const userData=results[0],noticeData=results[1];
-  chatList=userData.users||[];
+  const noticeData=await api('/api/admin/chat-notifications');
+  chatList=noticeData.users||[];
   const byUser=noticeData.byUser||{};
   chatLastByUser={};chatNewUsers={};
   chatList.forEach(function(user){
