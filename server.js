@@ -1806,6 +1806,39 @@ async function proxyBackend(req,res,targetPath){
     return res.status(r.status).json(data);
   }catch(e){console.error('Backend proxy:',e.message);return res.status(502).json({success:false,message:'Main backend unavailable'});}
 }
+async function proxySweetAdminBackend(req,res,targetPath,actor,adminType){
+ try{
+  const token=jwt.sign({id:String(actor.id),username:String(actor.username||'Sweet Admin'),role:'admin',adminType,platformScope:'vip-channel'},JWT_SECRET,{expiresIn:'2m'});
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token};
+  const opts={method:req.method,headers};
+  if(!['GET','HEAD'].includes(req.method))opts.body=JSON.stringify(req.body||{});
+  const remote=await fetch(BACKEND_URL+targetPath,opts);
+  const raw=await remote.text();let data={};try{data=JSON.parse(raw)}catch{}
+  return res.status(remote.status).json(data);
+ }catch(error){
+  console.error('Sweet admin messaging proxy:',error.message);
+  return res.status(502).json({success:false,message:'Sweet platform backend is unavailable; nothing was sent.'});
+ }
+}
+function registerSweetAdminMessagingRoutes(prefix,middleware,isVip){
+ const actor=req=>isVip?req.vipChannelAdmin:req.admin;
+ const role=req=>isVip?'vip_channel_admin':(req.admin?.adminType||'superadmin');
+ for(const method of ['get','post']){
+  for(const kind of ['notifications','bonuses']){
+   app[method](prefix+'/'+kind,middleware,async(req,res)=>{
+    if(!isVip&&!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main Admin only'});
+    const result=await proxySweetAdminBackend(req,res,'/api/admin/'+kind,actor(req),role(req));
+    if(method==='post'&&res.statusCode<400&&!isVip){
+     try{await audit(req.admin,kind==='bonuses'?'SWEET_BONUS_SENT':'SWEET_NOTIFICATION_SENT','Sent Sweet '+(kind==='bonuses'?'USD bonus':'system notification'))}catch{}
+    }
+    return result;
+   });
+  }
+ }
+}
+registerSweetAdminMessagingRoutes('/api/main-admin/vip-channel',auth,false);
+registerSweetAdminMessagingRoutes('/api/vip-channel-admin',vipChannelAdminAuth,true);
+
 app.use('/api/admin', auth, async (req,res,next)=>{
   const p=req.path;
   // Activation profit settings live in the authoritative platform backend.
