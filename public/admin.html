@@ -714,7 +714,7 @@ async function start(){
     if(sub) sub.textContent=roleLabel+' · '+displayName;
     $('login').classList.add('hidden');$('app').classList.remove('hidden');
     await tab('dashboard');
-    if(!chatPollStarted){chatPollStarted=true;await loadChatUsers();setInterval(()=>{if(token&&!$('app').classList.contains('hidden'))loadChatUsers()},10000)}
+    if(!chatPollStarted){chatPollStarted=true;await loadChatUsers();setInterval(async()=>{if(token&&!$('app').classList.contains('hidden')){if(!$('chat').classList.contains('hidden')&&chatSelected)await loadConversation();await loadChatUsers()}},10000)}
   }catch(e){throw Error('Login could not finish: '+(e.message||'admin session check failed'));}
 }
 function tab(t){
