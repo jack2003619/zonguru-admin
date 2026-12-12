@@ -595,10 +595,12 @@ async function refreshVipChatNotifications(){
   try{
     const path=session.role==='main'?'/api/main-admin/vip-channel/chats':'/api/vip-channel-admin/chats';
     const d=await request(path);
-    const guestPath=session.role==='main'?'/api/main-admin/vip-channel/guest-chats':'/api/vip-channel-admin/guest-chats';
-    const gd=await request(guestPath);
     const chats=Array.isArray(d.chats)?d.chats:[];
-    const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
+    let guests=[];
+    if(session.role==='main'){
+      const gd=await request('/api/main-admin/vip-channel/guest-chats');
+      guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
+    }
     updateVipChatBadges(Number(d.unreadCount??chats.reduce((n,u)=>n+Number(u.unreadCount||0),0))+guests.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     const unreadByUser=new Map(chats.map(u=>[String(u.userId||u._id),Number(u.unreadCount||0)]));
     const previousUsers=vipChatUsers.filter(u=>!u.isGuest);
@@ -636,10 +638,12 @@ async function loadVipChatUsers(){
     const isMain=session?.role==='main';
     const path=isMain?'/api/main-admin/vip-channel/chats':'/api/vip-channel-admin/chats';
     const d=await request(path);
-    const guestPath=isMain?'/api/main-admin/vip-channel/guest-chats':'/api/vip-channel-admin/guest-chats';
-    const gd=await request(guestPath);
     const regular=Array.isArray(d.chats)?d.chats.map(x=>({...x,_id:x.userId||x._id})):[];
-    const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
+    let guests=[];
+    if(isMain){
+      const gd=await request('/api/main-admin/vip-channel/guest-chats');
+      guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
+    }
     vipChatUsers=[...guests,...regular];
     updateVipChatBadges(Number(d.unreadCount??0)+guests.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     if(selectedVipChatUser&&!vipChatUsers.some(u=>String(u._id)===String(selectedVipChatUser._id)))selectedVipChatUser=null;
