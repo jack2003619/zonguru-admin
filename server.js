@@ -3018,7 +3018,7 @@ function vipChannelUserFilterForMain() {
 }
 async function vipChannelAdminUserFilter(req) {
   if (req.vipChannelAdmin?.adminType === 'second_admin') {
-    const codes = await AdminInviteCode.find({ ownerAdminId: String(req.vipChannelAdmin.id), active: true }).distinct('code');
+    const codes = await AdminInviteCode.find({ ownerAdminId: String(req.vipChannelAdmin.id) }).distinct('code');
     if (!codes.length) return { role: 'user', _id: { $in: [] } };
     return { role: 'user', ownerAdminId: String(req.vipChannelAdmin.id), inviteCodeUsed: { $in: codes } };
   }
