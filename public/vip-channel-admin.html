@@ -599,7 +599,7 @@ async function refreshVipChatNotifications(){
     const gd=await request(guestPath);
     const chats=Array.isArray(d.chats)?d.chats:[];
     const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
-    updateVipChatBadges(d.unreadCount??chats.reduce((n,u)=>n+Number(u.unreadCount||0),0));
+    updateVipChatBadges(Number(d.unreadCount??chats.reduce((n,u)=>n+Number(u.unreadCount||0),0))+guests.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     const unreadByUser=new Map(chats.map(u=>[String(u.userId||u._id),Number(u.unreadCount||0)]));
     vipChatUsers=vipChatUsers.map(u=>({...u,unreadCount:u.isGuest?Number(u.unreadCount||0):(unreadByUser.get(String(u._id))||0)}));
     if(!$('mainChat').classList.contains('hidden'))renderVipChatUsers();
@@ -639,7 +639,7 @@ async function loadVipChatUsers(){
     const regular=Array.isArray(d.chats)?d.chats.map(x=>({...x,_id:x.userId||x._id})):[];
     const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
     vipChatUsers=[...guests,...regular];
-    updateVipChatBadges(d.unreadCount??vipChatUsers.reduce((n,u)=>n+Number(u.unreadCount||0),0));
+    updateVipChatBadges(Number(d.unreadCount??0)+guests.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     if(selectedVipChatUser&&!vipChatUsers.some(u=>String(u._id)===String(selectedVipChatUser._id)))selectedVipChatUser=null;
     renderVipChatUsers();
     if(selectedVipChatUser)await loadVipChatConversation();
