@@ -184,7 +184,7 @@ let sweetNoticeUsers=[],sweetNoticeSelectedIds=new Set();
 function sweetNoticePrefix(){return session?.role==='main'?'/api/main-admin/vip-channel/':'/api/vip-channel-admin/'}
 function toggleSweetNoticeFields(){let b=$('sweetNoticeType').value==='bonus';$('sweetNoticeAmountField').classList.toggle('hidden',!b);$('sweetNoticeExpiryField').classList.toggle('hidden',!b);$('sweetNoticeTitle').value=b?'Cash Bonus':'System Notification'}
 function toggleSweetNoticeRecipients(){let on=$('sweetNoticeAudience').value==='selected';$('sweetNoticeRecipientsWrap').classList.toggle('hidden',!on);if(on)renderSweetNoticeRecipients()}
-function renderSweetNoticeRecipients(){let q=String($('sweetNoticeUserSearch').value||'').trim().toLowerCase(),host=$('sweetNoticeRecipientsList');let rows=sweetNoticeUsers.filter(u=>[u.username,u.email,u.phone,u._id,u.id,u.vipChannelPublicId].filter(Boolean).join(' ').toLowerCase().includes(q));host.innerHTML=rows.map(u=>{let id=String(u._id||u.id||''),ck=sweetNoticeSelectedIds.has(id);return '<label style="display:flex;gap:10px;padding:9px;border-bottom:1px solid var(--line)"><input type="checkbox" data-sweet-notice-user="'+esc(id)+'" '+(ck?'checked':'')+' onchange="toggleSweetNoticeUser(this)"><span><b>'+esc(u.username||'User')+'</b><br><small>'+esc(u.email||u.phone||id)+'</small></span></label>'}).join('')||'<p>No users found.</p>';$('sweetNoticeRecipientsCount').textContent=sweetNoticeSelectedIds.size+' selected'}
+function renderSweetNoticeRecipients(){let q=String($('sweetNoticeUserSearch').value||'').trim().toLowerCase(),host=$('sweetNoticeRecipientsList');let rows=sweetNoticeUsers.filter(u=>[u.username,u.email,u.phone,u._id,u.id,u.vipChannelPublicId].filter(Boolean).join(' ').toLowerCase().includes(q));host.innerHTML=rows.map(u=>{let id=String(u._id||u.id||''),ck=sweetNoticeSelectedIds.has(id);return '<label style="display:flex;gap:10px;padding:9px;border-bottom:1px solid var(--line)"><input type="checkbox" data-sweet-notice-user="'+esc(id)+'" '+(ck?'checked':'')+' onchange="toggleSweetNoticeUser(this)"><span><b>'+esc(u.isGuest?'Guest User':(u.username||'User'))+'</b><br><small>'+esc(u.email||u.phone||id)+'</small></span></label>'}).join('')||'<p>No users found.</p>';$('sweetNoticeRecipientsCount').textContent=sweetNoticeSelectedIds.size+' selected'}
 function toggleSweetNoticeUser(el){let id=String(el.dataset.sweetNoticeUser||'');if(el.checked)sweetNoticeSelectedIds.add(id);else sweetNoticeSelectedIds.delete(id);$('sweetNoticeRecipientsCount').textContent=sweetNoticeSelectedIds.size+' selected'}
 function selectVisibleSweetNoticeUsers(on){document.querySelectorAll('#sweetNoticeRecipientsList [data-sweet-notice-user]').forEach(el=>{el.checked=on;let id=String(el.dataset.sweetNoticeUser||'');if(on)sweetNoticeSelectedIds.add(id);else sweetNoticeSelectedIds.delete(id)});$('sweetNoticeRecipientsCount').textContent=sweetNoticeSelectedIds.size+' selected'}
 async function loadSweetNoticeHistory(){let p=sweetNoticePrefix(),[n,b]=await Promise.all([request(p+'notifications'),request(p+'bonuses')]);let rows=(n.notifications||[]).filter(x=>x.type==='admin_message').map(x=>({type:'Text',title:x.title||'System Notification',message:x.text||'',amount:'—',expiry:'—',date:x.createdAt})).concat((b.bonuses||[]).map(x=>({type:'USD bonus',title:x.title||'Cash Bonus',message:x.message||'',amount:'$'+Number(x.amountUSD??x.amountUSDT??0).toFixed(2)+' USD',expiry:(x.status||'active')+' · '+(x.expiresAt?new Date(x.expiresAt).toLocaleString():'—'),date:x.createdAt}))).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));$('sweetNoticeHistoryRows').innerHTML=rows.slice(0,100).map(x=>'<tr><td>'+esc(x.type)+'</td><td><b>'+esc(x.title)+'</b><br>'+esc(x.message)+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.expiry)+'</td><td>'+esc(x.date?new Date(x.date).toLocaleString():'—')+'</td></tr>').join('')||'<tr><td colspan="5">No history yet.</td></tr>'}
@@ -595,10 +595,13 @@ async function refreshVipChatNotifications(){
   try{
     const path=session.role==='main'?'/api/main-admin/vip-channel/chats':'/api/vip-channel-admin/chats';
     const d=await request(path);
+    const guestPath=session.role==='main'?'/api/main-admin/vip-channel/guest-chats':'/api/vip-channel-admin/guest-chats';
+    const gd=await request(guestPath);
     const chats=Array.isArray(d.chats)?d.chats:[];
+    const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
     updateVipChatBadges(d.unreadCount??chats.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     const unreadByUser=new Map(chats.map(u=>[String(u.userId||u._id),Number(u.unreadCount||0)]));
-    vipChatUsers=vipChatUsers.map(u=>({...u,unreadCount:unreadByUser.get(String(u._id))||0}));
+    vipChatUsers=vipChatUsers.map(u=>({...u,unreadCount:u.isGuest?Number(u.unreadCount||0):(unreadByUser.get(String(u._id))||0)}));
     if(!$('mainChat').classList.contains('hidden'))renderVipChatUsers();
   }catch(error){console.warn('Sweet VIP chat notification refresh failed:',error.message)}
 }
@@ -631,7 +634,11 @@ async function loadVipChatUsers(){
     const isMain=session?.role==='main';
     const path=isMain?'/api/main-admin/vip-channel/chats':'/api/vip-channel-admin/chats';
     const d=await request(path);
-    vipChatUsers=Array.isArray(d.chats)?d.chats.map(x=>({...x,_id:x.userId||x._id})):[];
+    const guestPath=isMain?'/api/main-admin/vip-channel/guest-chats':'/api/vip-channel-admin/guest-chats';
+    const gd=await request(guestPath);
+    const regular=Array.isArray(d.chats)?d.chats.map(x=>({...x,_id:x.userId||x._id})):[];
+    const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
+    vipChatUsers=[...guests,...regular];
     updateVipChatBadges(d.unreadCount??vipChatUsers.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     if(selectedVipChatUser&&!vipChatUsers.some(u=>String(u._id)===String(selectedVipChatUser._id)))selectedVipChatUser=null;
     renderVipChatUsers();
@@ -642,13 +649,13 @@ async function loadVipChatUsers(){
 }
 function renderVipChatUsers(){
   const q=String($('vipChatSearch')?.value||'').trim().toLowerCase();
-  const rows=vipChatUsers.filter(u=>String(u.username||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.phone||'').toLowerCase().includes(q));
-  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\')"><b>'+esc(u.username||'User')+'</b>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'<small>'+esc(u.email||u.phone||u._id)+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
+  const rows=vipChatUsers.filter(u=>String(u.username||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.phone||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q));
+  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\')"><b>'+esc(u.username||'User')+'</b>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'<small>'+(u.isGuest?'Guest ID: '+esc(u.publicId||u.guestId):esc(u.email||u.phone||u._id))+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
 }
 async function openVipChatUser(userId){
   selectedVipChatUser=vipChatUsers.find(u=>String(u._id)===String(userId));
   if(!selectedVipChatUser)return;
-  $('vipChatHead').textContent=(selectedVipChatUser.username||'User')+' · '+(selectedVipChatUser.email||selectedVipChatUser.phone||selectedVipChatUser._id);
+  $('vipChatHead').textContent=(selectedVipChatUser.isGuest?'Guest User':(selectedVipChatUser.username||'User'))+' · '+(selectedVipChatUser.publicId||selectedVipChatUser.email||selectedVipChatUser.phone||selectedVipChatUser._id);
   renderVipChatUsers();
   await loadVipChatConversation();
   startVipChatPolling();
@@ -657,8 +664,9 @@ async function loadVipChatConversation(){
   if(!selectedVipChatUser||vipChatBusy)return;
   vipChatBusy=true;
   try{
-    const base=session?.role==='main'?'/api/main-admin/vip-channel/chats/':'/api/vip-channel-admin/chats/';
-    const d=await request(base+encodeURIComponent(String(selectedVipChatUser._id)));
+    const prefix=session?.role==='main'?'/api/main-admin/vip-channel/':'/api/vip-channel-admin/';
+    const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
+    const d=await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId));
     const rows=Array.isArray(d.messages)?d.messages:[];
     $('vipChatBody').innerHTML=rows.map(m=>{
       const sender=m.sender==='admin'?'admin':'user';
@@ -677,8 +685,9 @@ async function sendVipChatReply(){
   if(!text)return;
   const button=document.querySelector('.vip-chat-compose button');if(button)button.disabled=true;
   try{
-    const base=session?.role==='main'?'/api/main-admin/vip-channel/chats/':'/api/vip-channel-admin/chats/';
-    await request(base+encodeURIComponent(String(selectedVipChatUser._id))+'/reply',{method:'POST',body:JSON.stringify({text})});
+    const prefix=session?.role==='main'?'/api/main-admin/vip-channel/':'/api/vip-channel-admin/';
+    const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
+    await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId)+'/reply',{method:'POST',body:JSON.stringify({text})});
     input.value='';await loadVipChatConversation();hide('vipChatNotice');
   }catch(e){notice('vipChatNotice',e.message,'bad')}
   finally{if(button)button.disabled=false}
