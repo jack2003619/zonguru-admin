@@ -330,9 +330,27 @@ async function vipChannelAdminAuth(req, res, next) {
     if (!header.startsWith('Bearer ')) return res.status(401).json({ success: false, message: 'VIP Channel Admin login required' });
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
     if (payload.role !== 'vip_channel_admin' || payload.adminType !== 'vip_channel_admin') throw new Error('Invalid VIP admin token');
+
+    if (payload.authSource === 'second_admin') {
+      const account = await AdminAccount.findOne({ _id: payload.id, active: true }).lean();
+      if (!account || account.adminType !== 'second_admin')
+        return res.status(403).json({ success: false, message: 'Second Admin account is inactive or unavailable' });
+      req.vipChannelAdmin = {
+        id: String(account._id), username: account.username,
+        profitRate: 3, minActivationUSDT: 1, maxActivationUSDT: 100000,
+        supportTelegramUrl: '', adminType: 'second_admin'
+      };
+      return next();
+    }
+
     const account = await VipChannelAdmin.findOne({ _id: payload.id, active: true }).select('+passwordHash').lean();
     if (!account) return res.status(403).json({ success: false, message: 'VIP Channel Admin account is inactive' });
-    req.vipChannelAdmin = { id: String(account._id), username: account.username, profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT, maxActivationUSDT: account.maxActivationUSDT, supportTelegramUrl: account.supportTelegramUrl || '' };
+    req.vipChannelAdmin = {
+      id: String(account._id), username: account.username,
+      profitRate: account.profitRate, minActivationUSDT: account.minActivationUSDT,
+      maxActivationUSDT: account.maxActivationUSDT,
+      supportTelegramUrl: account.supportTelegramUrl || '', adminType: 'vip_channel_admin'
+    };
     next();
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired VIP Channel Admin session' });
@@ -608,12 +626,38 @@ app.post('/api/vip-channel-admin/login', async (req, res) => {
     const username = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
     if (!username || !password) return res.status(400).json({ success: false, message: 'Username and password are required' });
-    const account = await VipChannelAdmin.findOne({ username, active: true }).select('+passwordHash');
-    if (!account || !(await verifyPassword(password, account.passwordHash)))
-      return res.status(401).json({ success: false, message: 'Invalid VIP Channel Admin username or password' });
-    const token = jwt.sign({ id: String(account._id), username: account.username, role: 'vip_channel_admin', adminType: 'vip_channel_admin' }, JWT_SECRET, { expiresIn: '12h' });
-    res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, token, admin: { id: String(account._id), username: account.username, adminType: 'vip_channel_admin' } });
+
+    // First allow accounts created specifically for the VIP Channel.
+    const vipAccount = await VipChannelAdmin.findOne({ username, active: true }).select('+passwordHash');
+    if (vipAccount && await verifyPassword(password, vipAccount.passwordHash)) {
+      const token = jwt.sign({
+        id: String(vipAccount._id), username: vipAccount.username,
+        role: 'vip_channel_admin', adminType: 'vip_channel_admin',
+        authSource: 'vip_channel_admin'
+      }, JWT_SECRET, { expiresIn: '12h' });
+      res.set('Cache-Control', 'no-store');
+      return res.json({
+        success: true, token,
+        admin: { id: String(vipAccount._id), username: vipAccount.username, adminType: 'vip_channel_admin' }
+      });
+    }
+
+    // Second Admin accounts created by Main Admin must sign in through the VIP Admin tab.
+    const secondAdmin = await AdminAccount.findOne({ username, active: true }).select('+passwordHash');
+    if (secondAdmin && secondAdmin.adminType === 'second_admin' && await verifyPassword(password, secondAdmin.passwordHash)) {
+      const token = jwt.sign({
+        id: String(secondAdmin._id), username: secondAdmin.username,
+        role: 'vip_channel_admin', adminType: 'vip_channel_admin',
+        authSource: 'second_admin'
+      }, JWT_SECRET, { expiresIn: '12h' });
+      res.set('Cache-Control', 'no-store');
+      return res.json({
+        success: true, token,
+        admin: { id: String(secondAdmin._id), username: secondAdmin.username, adminType: 'second_admin' }
+      });
+    }
+
+    return res.status(401).json({ success: false, message: 'Invalid VIP Admin or Second Admin username or password' });
   } catch (error) {
     console.error('VIP Channel Admin login:', error.message);
     return res.status(500).json({ success: false, message: 'VIP Channel Admin login failed' });
