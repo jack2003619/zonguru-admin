@@ -3206,6 +3206,29 @@ async function vipChannelUserHistory(req,res,userId,isMain){
 app.get('/api/main-admin/vip-channel/users/:id/history',auth,(req,res)=>vipChannelUserHistory(req,res,req.params.id,true));
 app.get('/api/vip-channel-admin/users/:id/history',vipChannelAdminAuth,(req,res)=>vipChannelUserHistory(req,res,req.params.id,false));
 
+
+async function proxyVipGuestChats(req,res,action,guestId,isMain){
+  if(isMain&&!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+  try{
+    const headers={'Content-Type':'application/json'};
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
+    if(!bridge)return res.status(503).json({success:false,message:'VIP backend bridge is not configured'});
+    headers['x-deposit-settings-key']=bridge;
+    const base=BACKEND_URL+'/api/internal/vip-channel/guest-chats';
+    const url=action==='list'?BACKEND_URL+'/api/internal/vip-channel/guest-chats':base+'/'+encodeURIComponent(String(guestId));
+    const options=action==='reply'?{method:'POST',headers,body:JSON.stringify({text:String(req.body?.text||''),adminName:String((isMain?req.admin:req.vipChannelAdmin)?.username||'Customer Service')})}:{method:'GET',headers};
+    const response=await fetch(url,options),data=await response.json().catch(()=>({}));
+    if(!response.ok)return res.status(response.status).json(data);
+    res.set('Cache-Control','no-store');return res.status(action==='reply'?201:200).json(data);
+  }catch(error){console.error('VIP guest chat bridge:',error.message);return res.status(502).json({success:false,message:'Unable to connect to Guest Customer Service'});}
+}
+app.get('/api/main-admin/vip-channel/guest-chats',auth,(req,res)=>proxyVipGuestChats(req,res,'list',null,true));
+app.get('/api/vip-channel-admin/guest-chats',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'list',null,false));
+app.get('/api/main-admin/vip-channel/guest-chats/:guestId',auth,(req,res)=>proxyVipGuestChats(req,res,'thread',req.params.guestId,true));
+app.get('/api/vip-channel-admin/guest-chats/:guestId',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'thread',req.params.guestId,false));
+app.post('/api/main-admin/vip-channel/guest-chats/:guestId/reply',auth,(req,res)=>proxyVipGuestChats(req,res,'reply',req.params.guestId,true));
+app.post('/api/vip-channel-admin/guest-chats/:guestId/reply',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'reply',req.params.guestId,false));
+
 app.get('/api/main-admin/vip-channel/chats', auth, (req, res) => vipChannelChatList(req, res, true));
 app.get('/api/vip-channel-admin/chats', vipChannelAdminAuth, (req, res) => vipChannelChatList(req, res, false));
 app.get('/api/main-admin/vip-channel/chats/:userId', auth, (req, res) => vipChannelChatThread(req, res, req.params.userId, true));
