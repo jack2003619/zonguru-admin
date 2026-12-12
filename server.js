@@ -3215,7 +3215,7 @@ async function proxyVipGuestChats(req,res,action,guestId,isMain){
     if(!bridge)return res.status(503).json({success:false,message:'VIP backend bridge is not configured'});
     headers['x-deposit-settings-key']=bridge;
     const base=BACKEND_URL+'/api/internal/vip-channel/guest-chats';
-    const url=action==='list'?BACKEND_URL+'/api/internal/vip-channel/guest-chats':base+'/'+encodeURIComponent(String(guestId));
+    const url=action==='list'?BACKEND_URL+'/api/internal/vip-channel/guest-chats':base+'/'+encodeURIComponent(String(guestId))+(action==='reply'?'/reply':'');
     const options=action==='reply'?{method:'POST',headers,body:JSON.stringify({text:String(req.body?.text||''),adminName:String((isMain?req.admin:req.vipChannelAdmin)?.username||'Customer Service')})}:{method:'GET',headers};
     const response=await fetch(url,options),data=await response.json().catch(()=>({}));
     if(!response.ok)return res.status(response.status).json(data);
