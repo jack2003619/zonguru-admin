@@ -817,8 +817,9 @@ app.post('/api/vip-channel-admin/users/:id/withdrawal-password', vipChannelAdmin
 
 app.get('/api/vip-channel-admin/users', vipChannelAdminAuth, async (req, res) => {
   try {
-    await ensureVipChannelPublicIds({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id });
-    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id })
+    const userScope = await vipChannelAdminUserFilter(req);
+    await ensureVipChannelPublicIds(userScope);
+    const users = await User.find(userScope)
        .select('username email phone vipChannelPublicId currency balances balance frozenAmount totalProfit creditPoints vipLevel vipChannelProfitRate vipChannelSuspended bankAccounts createdAt registrationIpHash')
       .sort({ createdAt: -1 }).limit(1000).lean();
     const duplicateRows=await User.aggregate([
@@ -3006,14 +3007,29 @@ app.delete('/api/admin/live-activities/:id', auth, async (req, res) => {
 
 // VIP Channel operations: isolated to VIP Channel users and shared platform records.
 function vipChannelUserFilterForMain() {
-  return { role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] };
+  return {
+    role: 'user',
+    $or: [
+      { vipChannelOwnerAdminId: { $ne: null } },
+      { vipChannelJoinedAt: { $ne: null } },
+      { ownerAdminId: { $exists: true, $ne: null }, inviteCodeUsed: { $exists: true, $ne: '' } }
+    ]
+  };
+}
+async function vipChannelAdminUserFilter(req) {
+  if (req.vipChannelAdmin?.adminType === 'second_admin') {
+    const codes = await AdminInviteCode.find({ ownerAdminId: String(req.vipChannelAdmin.id), active: true }).distinct('code');
+    if (!codes.length) return { role: 'user', _id: { $in: [] } };
+    return { role: 'user', ownerAdminId: String(req.vipChannelAdmin.id), inviteCodeUsed: { $in: codes } };
+  }
+  return { role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) };
 }
 async function vipChannelScopedUser(req, userId, isMain) {
   if (!mongoose.isValidObjectId(userId)) return null;
-  const filter = isMain
-    ? vipChannelUserFilterForMain()
-    : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
-  return User.findOne({ ...filter, _id: userId }).select('_id username email phone vipChannelOwnerAdminId vipChannelProfitRate').lean();
+  const filter = isMain ? vipChannelUserFilterForMain() : await vipChannelAdminUserFilter(req);
+  return User.findOne({ ...filter, _id: userId })
+    .select('_id username email phone vipChannelOwnerAdminId ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit')
+    .lean();
 }
 async function vipChannelSetProfitRate(req, res, userId, isMain) {
   try {
@@ -3037,6 +3053,33 @@ async function vipChannelSetProfitRate(req, res, userId, isMain) {
     return res.status(500).json({ success: false, message: 'Unable to save user profit rate' });
   }
 }
+async function vipChannelAdjustUserProfit(req, res, userId, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const user = await vipChannelScopedUser(req, userId, isMain);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found in your permitted invite-code users' });
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 100000000)
+      return res.status(400).json({ success: false, message: 'Enter a non-zero profit amount within the allowed limit' });
+    const delta = Number(amount.toFixed(2));
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, role: 'user', $expr: { $gte: [{ $add: [{ $ifNull: ['$totalProfit', 0] }, delta] }, 0] } },
+      [{ $set: { totalProfit: { $round: [{ $add: [{ $ifNull: ['$totalProfit', 0] }, delta] }, 2] } } }],
+      { new: true, projection: { _id: 1, username: 1, totalProfit: 1 } }
+    ).lean();
+    if (!updated) return res.status(400).json({ success: false, message: 'Profit cannot be reduced below zero' });
+    await audit(isMain ? req.admin : req.vipChannelAdmin, delta > 0 ? 'VIP_CHANNEL_USER_PROFIT_ADD' : 'VIP_CHANNEL_USER_PROFIT_SUBTRACT',
+      (delta > 0 ? 'Added ' : 'Subtracted ') + Math.abs(delta).toFixed(2) + ' profit for ' + updated.username + '; total profit ' + Number(updated.totalProfit || 0).toFixed(2),
+      { targetUserId: updated._id });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, userId: String(updated._id), totalProfit: Number(updated.totalProfit || 0) });
+  } catch (error) {
+    console.error('VIP Channel user profit adjustment:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to update user profit' });
+  }
+}
+app.post('/api/main-admin/vip-channel/users/:id/profit-adjust', auth, (req, res) => vipChannelAdjustUserProfit(req, res, req.params.id, true));
+app.post('/api/vip-channel-admin/users/:id/profit-adjust', vipChannelAdminAuth, (req, res) => vipChannelAdjustUserProfit(req, res, req.params.id, false));
 app.post('/api/main-admin/vip-channel/users/:id/profit-rate', auth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, true));
 app.post('/api/vip-channel-admin/users/:id/profit-rate', vipChannelAdminAuth, (req, res) => vipChannelSetProfitRate(req, res, req.params.id, false));
 
@@ -3058,9 +3101,9 @@ async function ensureVipChannelPublicIds(filter) {
   finally { vipChannelPublicIdAssignment = null; }
 }
 async function vipChannelListUsers(isMain, req) {
-  const filter = isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id };
+  const filter = isMain ? vipChannelUserFilterForMain() : await vipChannelAdminUserFilter(req);
   await ensureVipChannelPublicIds(filter);
-  return User.find(filter).select('_id username email phone vipChannelPublicId vipChannelOwnerAdminId vipChannelOwnerAdminUsername vipChannelProfitRate createdAt').sort({ createdAt: -1 }).lean();
+  return User.find(filter).select('_id username email phone vipChannelPublicId vipChannelOwnerAdminId vipChannelOwnerAdminUsername ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit createdAt').sort({ createdAt: -1 }).lean();
 }
 async function vipChannelChatList(req, res, isMain) {
   try {
