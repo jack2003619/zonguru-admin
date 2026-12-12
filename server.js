@@ -3222,12 +3222,14 @@ async function proxyVipGuestChats(req,res,action,guestId,isMain){
     res.set('Cache-Control','no-store');return res.status(action==='reply'?201:200).json(data);
   }catch(error){console.error('VIP guest chat bridge:',error.message);return res.status(502).json({success:false,message:'Unable to connect to Guest Customer Service'});}
 }
+// Guest Mode conversations are private to Sweet Main Admin only.
+const denySecondAdminGuestChats=(req,res)=>res.status(403).json({success:false,message:'Guest Customer Service is available to Sweet Main Admin only'});
 app.get('/api/main-admin/vip-channel/guest-chats',auth,(req,res)=>proxyVipGuestChats(req,res,'list',null,true));
-app.get('/api/vip-channel-admin/guest-chats',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'list',null,false));
+app.get('/api/vip-channel-admin/guest-chats',vipChannelAdminAuth,denySecondAdminGuestChats);
 app.get('/api/main-admin/vip-channel/guest-chats/:guestId',auth,(req,res)=>proxyVipGuestChats(req,res,'thread',req.params.guestId,true));
-app.get('/api/vip-channel-admin/guest-chats/:guestId',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'thread',req.params.guestId,false));
+app.get('/api/vip-channel-admin/guest-chats/:guestId',vipChannelAdminAuth,denySecondAdminGuestChats);
 app.post('/api/main-admin/vip-channel/guest-chats/:guestId/reply',auth,(req,res)=>proxyVipGuestChats(req,res,'reply',req.params.guestId,true));
-app.post('/api/vip-channel-admin/guest-chats/:guestId/reply',vipChannelAdminAuth,(req,res)=>proxyVipGuestChats(req,res,'reply',req.params.guestId,false));
+app.post('/api/vip-channel-admin/guest-chats/:guestId/reply',vipChannelAdminAuth,denySecondAdminGuestChats);
 
 app.get('/api/main-admin/vip-channel/chats', auth, (req, res) => vipChannelChatList(req, res, true));
 app.get('/api/vip-channel-admin/chats', vipChannelAdminAuth, (req, res) => vipChannelChatList(req, res, false));
