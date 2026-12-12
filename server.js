@@ -1505,18 +1505,9 @@ app.post('/api/admin/login', async (req, res) => {
       return res.json({ success: true, token: tokenFor(admin), admin });
     }
 
-    const account = await AdminAccount.findOne({ username, active: true });
-    if (!account || !(await verifyPassword(password, account.passwordHash))) {
-      return res.status(401).json({ success: false, message: 'Invalid admin username or password' });
-    }
-
-    const admin = {
-      id: String(account._id),
-      username: account.username,
-      role: 'admin',
-      adminType: 'second_admin'
-    };
-    res.json({ success: true, token: tokenFor(admin), admin });
+    // Second Admin accounts are intentionally not accepted on the Main Admin login.
+    // They must use the VIP Admin login endpoint.
+    return res.status(401).json({ success: false, message: 'Invalid Main Admin username or password' });
   } catch (error) {
     console.error('Admin login error:', error.message);
     res.status(500).json({ success: false, message: 'Admin login failed' });
