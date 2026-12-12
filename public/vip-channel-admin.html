@@ -492,7 +492,36 @@ function openVipUserSettings(button,role){
  const close=document.createElement('button');close.type='button';close.textContent='Close ✕';close.onclick=closeVipUserSettings;head.append(title,close);panel.appendChild(head);
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px';const items=[];
  indices.forEach((index,i)=>{const cell=row.cells[index];if(!cell)return;const card=document.createElement('div');card.style.cssText='min-width:0;padding:12px;border:1px solid #594629;border-radius:12px;background:#0b1018';const label=document.createElement('strong');label.textContent=labels[i]||'User Control';label.style.cssText='display:block;color:#d8b46a;margin-bottom:9px';const host=document.createElement('div');const placeholder=document.createComment('settings-control-placeholder');cell.appendChild(placeholder);while(cell.firstChild&&cell.firstChild!==placeholder)host.appendChild(cell.firstChild);card.append(label,host);grid.appendChild(card);items.push({cell,host,placeholder})});
- panel.appendChild(grid);modal.appendChild(panel);modal.addEventListener('click',e=>{if(e.target===modal)closeVipUserSettings()});panel.addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(closeVipUserSettings,120)});
+ const balanceInput=row.querySelector('input[id^="mainbal_"],input[id^="vipbal_"]');
+ const userId=balanceInput?.id?.split('_').slice(1).join('_')||'';
+ if(userId){
+  const profitCard=document.createElement('div');profitCard.style.cssText='min-width:0;padding:12px;border:1px solid #594629;border-radius:12px;background:#0b1018';
+  const profitLabel=document.createElement('strong');profitLabel.textContent='Profit Adjustment (USDT)';profitLabel.style.cssText='display:block;color:#d8b46a;margin-bottom:9px';
+  const profitValue=document.createElement('div');profitValue.style.cssText='font-size:14px;margin-bottom:8px';profitValue.textContent='Current total profit: '+Number((main?window._mainUsers:window._vipUsers)?.find(x=>String(x._id)===userId)?.totalProfit||0).toFixed(2)+' USDT';
+  const profitInput=document.createElement('input');profitInput.type='number';profitInput.min='0.01';profitInput.step='0.01';profitInput.placeholder='Enter profit amount';profitInput.id='settingsProfitAmount';profitInput.style.cssText='width:100%;box-sizing:border-box;margin-bottom:8px';
+  const profitActions=document.createElement('div');profitActions.style.cssText='display:flex;gap:8px';
+  const addProfit=document.createElement('button');addProfit.type='button';addProfit.textContent='＋ Add Profit';addProfit.className='primary';
+  const subtractProfit=document.createElement('button');subtractProfit.type='button';subtractProfit.textContent='− Subtract';subtractProfit.className='danger';
+  const adjustProfit=async(sign)=>{
+   const amount=Number(profitInput.value);
+   if(!Number.isFinite(amount)||amount<=0)return notice('globalMsg','Enter a positive profit amount.','bad');
+   if(!confirm((sign>0?'Add ':'Subtract ')+amount.toFixed(2)+' USDT profit for this user?'))return;
+   addProfit.disabled=true;subtractProfit.disabled=true;
+   try{
+    const path=(main?'/api/main-admin':'/api/vip-channel-admin')+'/vip-channel/users/'+userId+'/profit-adjust';
+    const d=await request(path,{method:'POST',body:JSON.stringify({amount:Number((amount*sign).toFixed(2))})});
+    profitValue.textContent='Current total profit: '+Number(d.totalProfit||0).toFixed(2)+' USDT';
+    profitInput.value='';
+    notice('globalMsg','User profit updated: '+Number(d.totalProfit||0).toFixed(2)+' USDT','ok');
+    if(main)await loadMain();else await loadVip();
+   }catch(e){notice('globalMsg',e.message,'bad')}
+   finally{addProfit.disabled=false;subtractProfit.disabled=false}
+  };
+  addProfit.onclick=e=>{e.stopPropagation();adjustProfit(1)};
+  subtractProfit.onclick=e=>{e.stopPropagation();adjustProfit(-1)};
+  profitActions.append(addProfit,subtractProfit);profitCard.append(profitLabel,profitValue,profitInput,profitActions);grid.appendChild(profitCard);
+ }
+ panel.appendChild(grid);modal.appendChild(panel);modal.addEventListener('click',e=>{if(e.target===modal)closeVipUserSettings()});panel.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#settingsProfitAmount'))setTimeout(closeVipUserSettings,120)});
  document.body.appendChild(modal);window._sweetVipSettingsState={items,modal};
 }
 async function openVipUserChat(userId){
