@@ -601,7 +601,9 @@ async function refreshVipChatNotifications(){
     const guests=Array.isArray(gd.chats)?gd.chats.map(g=>({...g,_id:'guest:'+g.guestId,userId:'guest:'+g.guestId,isGuest:true,username:'Guest User',email:g.publicId||'Guest'})):[];
     updateVipChatBadges(Number(d.unreadCount??chats.reduce((n,u)=>n+Number(u.unreadCount||0),0))+guests.reduce((n,u)=>n+Number(u.unreadCount||0),0));
     const unreadByUser=new Map(chats.map(u=>[String(u.userId||u._id),Number(u.unreadCount||0)]));
-    vipChatUsers=vipChatUsers.map(u=>({...u,unreadCount:u.isGuest?Number(u.unreadCount||0):(unreadByUser.get(String(u._id))||0)}));
+    const previousUsers=vipChatUsers.filter(u=>!u.isGuest);
+    vipChatUsers=[...guests,...previousUsers.map(u=>({...u,unreadCount:unreadByUser.get(String(u._id))||0}))];
+    if(selectedVipChatUser){const refreshed=vipChatUsers.find(u=>String(u._id)===String(selectedVipChatUser._id));if(refreshed)selectedVipChatUser=refreshed;}
     if(!$('mainChat').classList.contains('hidden'))renderVipChatUsers();
   }catch(error){console.warn('Sweet VIP chat notification refresh failed:',error.message)}
 }
@@ -671,7 +673,7 @@ async function loadVipChatConversation(){
     $('vipChatBody').innerHTML=rows.map(m=>{
       const sender=m.sender==='admin'?'admin':'user';
       const stamp=m.createdAt?new Date(m.createdAt).toLocaleString():'';
-      return '<div class="msg '+sender+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':'User reply')+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+'<div class="small">'+esc(stamp)+'</div></div>';
+      return '<div class="msg '+sender+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+'<div class="small">'+esc(stamp)+'</div></div>';
     }).join('')||'<div class="vip-chat-empty">No messages yet. You can send the first reply.</div>';
     const body=$('vipChatBody');body.scrollTop=body.scrollHeight;
     await refreshVipChatNotifications();
