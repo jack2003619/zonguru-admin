@@ -748,8 +748,11 @@ async function translateVisibleVipChatMessages(rows){
   }
 }
 
-async function loadVipChatConversation(){
+async function loadVipChatConversation(forceBottom=false){
   if(!selectedVipChatUser||vipChatBusy)return;
+  const chatScrollBody=$('vipChatBody');
+  const previousScrollTop=chatScrollBody?.scrollTop||0;
+  const wasNearBottom=chatScrollBody ? (chatScrollBody.scrollHeight-chatScrollBody.scrollTop-chatScrollBody.clientHeight<=80) : true;
   vipChatBusy=true;
   try{
     const prefix=session?.role==='main'?'/api/main-admin/vip-channel/':'/api/vip-channel-admin/';
@@ -763,7 +766,8 @@ async function loadVipChatConversation(){
       const messageId=String(m._id||m.id||'');
       return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div></div>';
     }).join('')||'<div class="vip-chat-empty">No messages yet. You can send the first reply.</div>';
-    const body=$('vipChatBody');body.scrollTop=body.scrollHeight;
+    const body=$('vipChatBody');
+    if(body){if(forceBottom||wasNearBottom)body.scrollTop=body.scrollHeight;else body.scrollTop=previousScrollTop;}
     translateVisibleVipChatMessages(rows);
     await refreshVipChatNotifications();
     hide('vipChatNotice');
@@ -779,7 +783,7 @@ async function sendVipChatReply(){
     const prefix=session?.role==='main'?'/api/main-admin/vip-channel/':'/api/vip-channel-admin/';
     const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
     await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId)+'/reply',{method:'POST',body:JSON.stringify({text})});
-    input.value='';await loadVipChatConversation();hide('vipChatNotice');
+    input.value='';await loadVipChatConversation(true);hide('vipChatNotice');
   }catch(e){notice('vipChatNotice',e.message,'bad')}
   finally{if(button)button.disabled=false}
 }
