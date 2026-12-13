@@ -3040,7 +3040,7 @@ async function vipChannelScopedUser(req, userId, isMain) {
   if (!mongoose.isValidObjectId(userId)) return null;
   const filter = isMain ? vipChannelUserFilterForMain() : await vipChannelAdminUserFilter(req);
   return User.findOne({ ...filter, _id: userId })
-    .select('_id username email phone vipChannelOwnerAdminId ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit')
+    .select('_id username email phone avatarUrl lastSeenAt vipChannelOwnerAdminId ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit')
     .lean();
 }
 async function vipChannelSetProfitRate(req, res, userId, isMain) {
@@ -3115,7 +3115,7 @@ async function ensureVipChannelPublicIds(filter) {
 async function vipChannelListUsers(isMain, req) {
   const filter = isMain ? vipChannelUserFilterForMain() : await vipChannelAdminUserFilter(req);
   await ensureVipChannelPublicIds(filter);
-  return User.find(filter).select('_id username email phone vipChannelPublicId vipChannelOwnerAdminId vipChannelOwnerAdminUsername ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit createdAt').sort({ createdAt: -1 }).lean();
+  return User.find(filter).select('_id username email phone avatarUrl lastSeenAt vipChannelPublicId vipChannelOwnerAdminId vipChannelOwnerAdminUsername ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit createdAt').sort({ createdAt: -1 }).lean();
 }
 async function vipChannelChatList(req, res, isMain) {
   try {
@@ -3141,6 +3141,7 @@ async function vipChannelChatList(req, res, isMain) {
       const latestMessage = latestByUser.get(String(u._id)) || null;
       return {
         userId: String(u._id), username: u.username || '', email: u.email || '', phone: u.phone || '',
+        avatarUrl: u.avatarUrl || '', lastSeenAt: u.lastSeenAt || null, online: !!u.lastSeenAt && (Date.now() - new Date(u.lastSeenAt).getTime() <= 75000),
         vipAdmin: u.vipChannelOwnerAdminUsername || '', latestMessage, unreadCount, unread: unreadCount > 0
       };
     });
