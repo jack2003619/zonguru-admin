@@ -74,6 +74,14 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 .sweet-bank-modal{position:fixed;inset:0;z-index:100200;background:rgba(3,5,10,.82);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}.sweet-bank-panel{width:min(860px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #594629;border-radius:18px;background:linear-gradient(145deg,#171e2b,#0d121b);box-shadow:0 28px 90px #000b;color:#f4f0e8}.sweet-bank-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:15px;border-bottom:1px solid #303b4d;margin-bottom:14px}.sweet-bank-modal-head h2{margin:4px 0 7px;color:#e0bd70;font-size:22px}.sweet-bank-modal-head p{margin:0;color:#aab4c3;font-size:12px;line-height:1.55;max-width:650px}.sweet-bank-eyebrow{font-size:10px;letter-spacing:2px;color:#d8b46a;font-weight:800}.sweet-bank-form-list{display:grid;gap:12px}.sweet-bank-account-card{padding:15px;border:1px solid #39465b;border-radius:14px;background:linear-gradient(145deg,#111925,#0b1018)}.sweet-bank-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.sweet-bank-card-head strong{font-size:15px;color:#f4f0e8}.sweet-bank-remove{background:#3b2029;border-color:#74404b;color:#ffc5cb}.sweet-bank-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sweet-bank-fields .field{display:block;color:#aab4c3;font-size:12px}.sweet-bank-fields input{display:block;width:100%;margin-top:6px;padding:12px 13px;border:1px solid #39465b;border-radius:10px;background:#080d15;color:#f4f0e8;outline:none}.sweet-bank-fields input:focus{border-color:#d8b46a;box-shadow:0 0 0 3px #d8b46a22}.sweet-bank-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:15px;padding-top:14px;border-top:1px solid #303b4d}.sweet-bank-footer .primary{background:linear-gradient(135deg,#b68d43,#e3c982);color:#15110a}.sweet-bank-empty{padding:22px;text-align:center;border:1px dashed #594629;border-radius:12px;color:#aab4c3}.sweet-bank-feedback{min-height:18px;margin-top:10px;font-size:12px}.sweet-bank-feedback.success{color:#9fe0bd}.sweet-bank-feedback.error{color:#ffbdc4}
 @media(max-width:600px){.sweet-bank-panel{padding:14px}.sweet-bank-fields{grid-template-columns:1fr}.sweet-bank-footer{flex-direction:column}.sweet-bank-footer button{width:100%}}
 
+
+/* Adjustable conversation viewport: shared by Main Admin and Second Admin. */
+.vip-chat-body{height:var(--vip-chat-height,390px);min-height:140px;max-height:72vh;transition:none;overscroll-behavior:contain}
+.vip-chat-resize-handle{height:18px;min-height:18px;margin:3px 0 5px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;background:transparent;position:relative}
+.vip-chat-resize-handle:before{content:"";display:block;width:54px;height:5px;border-radius:999px;background:#9b7b43;box-shadow:0 0 0 1px #d8b46a44}
+.vip-chat-resize-handle:active:before,.vip-chat-resize-handle.is-dragging:before{background:#f0cf83;box-shadow:0 0 0 3px #d8b46a33}
+.vip-chat-conversation{min-width:0}
+@media(max-width:700px){.vip-chat-body{height:var(--vip-chat-height,330px);max-height:68vh;min-height:130px}.vip-chat-resize-handle{height:22px;min-height:22px}}
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
 <body class="sweet-premium-admin">
@@ -165,7 +173,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </div>
 <div class="vip-chat-layout">
   <aside><input id="vipChatSearch" type="search" placeholder="Search VIP Channel users..." style="width:100%;padding:11px;border:1px solid #ddd5f0;border-radius:9px"><div id="vipChatUsers" class="vip-chat-users" style="margin-top:8px"><div class="vip-chat-empty">Loading users…</div></div></aside>
-  <div class="vip-chat-conversation"><div id="vipChatHead" class="vip-chat-head">Select a user to open a conversation</div><div id="vipChatBody" class="vip-chat-body"><div class="vip-chat-empty">Choose a user from the list to view messages.</div></div><div class="vip-chat-compose"><textarea id="vipChatInput" placeholder="Write a reply to the user..." maxlength="2000"></textarea><button class="primary" type="button" onclick="sendVipChatReply()">Send</button></div></div>
+  <div class="vip-chat-conversation"><div id="vipChatHead" class="vip-chat-head">Select a user to open a conversation</div><div id="vipChatBody" class="vip-chat-body"><div class="vip-chat-empty">Choose a user from the list to view messages.</div></div><div id="vipChatResizeHandle" class="vip-chat-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Drag to resize conversation" title="Drag up or down to resize conversation"></div><div class="vip-chat-compose"><textarea id="vipChatInput" placeholder="Write a reply to the user..." maxlength="2000"></textarea><button class="primary" type="button" onclick="sendVipChatReply()">Send</button></div></div>
 </div>
 </section>
 <section id="adminTablePanel" class="panel hidden"><h2>VIP Admin Accounts & Invite Codes</h2><div class="tablewrap"><table><thead><tr><th>Admin</th><th>Status</th><th>Users</th><th>Rate</th><th>Limits (USDT)</th><th>Invite Code</th><th>Customer Service</th><th>Controls</th></tr></thead><tbody id="adminRows"></tbody></table></div><p class="muted" style="margin-top:12px">VIP Admins can only access users assigned to their own VIP invite code. Main Admin retains global control.</p></section>
@@ -1296,6 +1304,39 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
     var panel=document.getElementById('loginPanel');
     if(panel&&!panel.dataset.loginMode)panel.dataset.loginMode='vip';
   });
+})();
+</script>
+
+<script id="sweet-vip-chat-resize">
+(function(){
+  function initVipChatResize(){
+    var body=document.getElementById('vipChatBody'),handle=document.getElementById('vipChatResizeHandle');
+    if(!body||!handle||handle.dataset.ready==='1')return;
+    handle.dataset.ready='1';
+    var key='sweetVipChatHeight:'+((document.body.classList.contains('role-vip')?'vip':'main'));
+    var mobile=window.matchMedia('(max-width:700px)');
+    function bounds(){return {min:mobile.matches?130:150,max:Math.max(mobile.matches?220:260,Math.floor(window.innerHeight*(mobile.matches?0.68:0.72)))}}
+    function setHeight(value,save){
+      var b=bounds(),height=Math.max(b.min,Math.min(b.max,Math.round(value)));
+      body.style.height=height+'px';body.style.setProperty('--vip-chat-height',height+'px');
+      if(save){try{localStorage.setItem(key,String(height))}catch(e){}}
+      handle.setAttribute('aria-valuenow',String(height));
+    }
+    try{var saved=Number(localStorage.getItem(key));if(Number.isFinite(saved)&&saved>0)setHeight(saved,false)}catch(e){}
+    var startY=0,startHeight=0,dragging=false,activePointer=null;
+    function move(e){if(!dragging)return;setHeight(startHeight+(e.clientY-startY),false);if(e.cancelable)e.preventDefault()}
+    function stop(){if(!dragging)return;dragging=false;handle.classList.remove('is-dragging');try{if(activePointer!==null)handle.releasePointerCapture(activePointer)}catch(e){};try{localStorage.setItem(key,String(Math.round(body.getBoundingClientRect().height)))}catch(e){};document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',stop);document.removeEventListener('pointercancel',stop)}
+    handle.addEventListener('pointerdown',function(e){
+      if(e.button!==undefined&&e.button!==0)return;
+      dragging=true;activePointer=e.pointerId;startY=e.clientY;startHeight=body.getBoundingClientRect().height;
+      handle.classList.add('is-dragging');try{handle.setPointerCapture(e.pointerId)}catch(err){}
+      document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);e.preventDefault();
+    });
+    handle.addEventListener('keydown',function(e){if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();setHeight(body.getBoundingClientRect().height+(e.key==='ArrowUp'?30:-30),true)});
+    handle.tabIndex=0;handle.setAttribute('aria-valuemin','130');handle.setAttribute('aria-valuemax','900');
+    window.addEventListener('resize',function(){setHeight(body.getBoundingClientRect().height,false)});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initVipChatResize);else initVipChatResize();
 })();
 </script>
 </body></html>
