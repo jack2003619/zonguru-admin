@@ -82,6 +82,13 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 .vip-chat-resize-handle:active:before,.vip-chat-resize-handle.is-dragging:before{background:#f0cf83;box-shadow:0 0 0 3px #d8b46a33}
 .vip-chat-conversation{min-width:0}
 @media(max-width:700px){.vip-chat-body{height:var(--vip-chat-height,330px);max-height:68vh;min-height:130px}.vip-chat-resize-handle{height:22px;min-height:22px}}
+
+/* Resize handle must remain touch-draggable and override fixed chat heights. */
+#vipChatBody.vip-chat-body{height:var(--vip-chat-height,390px);min-height:130px;max-height:72vh}
+#vipChatResizeHandle.vip-chat-resize-handle{display:flex!important;position:relative;z-index:20;width:100%;height:24px;min-height:24px;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none!important;pointer-events:auto!important;user-select:none;-webkit-user-select:none}
+#vipChatResizeHandle:before{content:"";display:block;width:64px;height:6px;border-radius:8px;background:#d5ad57;box-shadow:0 0 0 2px #d5ad5733}
+#vipChatResizeHandle.is-dragging:before{background:#ffe09a;transform:scaleX(1.18)}
+@media(max-width:700px){#vipChatBody.vip-chat-body{max-height:68vh}#vipChatResizeHandle.vip-chat-resize-handle{height:30px;min-height:30px}}
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=1"></head>
 <body class="sweet-premium-admin">
@@ -1309,34 +1316,44 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
 
 <script id="sweet-vip-chat-resize">
 (function(){
-  function initVipChatResize(){
-    var body=document.getElementById('vipChatBody'),handle=document.getElementById('vipChatResizeHandle');
-    if(!body||!handle||handle.dataset.ready==='1')return;
-    handle.dataset.ready='1';
-    var key='sweetVipChatHeight:'+((document.body.classList.contains('role-vip')?'vip':'main'));
+  function init(){
+    var body=document.getElementById('vipChatBody'),bar=document.getElementById('vipChatResizeHandle');
+    if(!body||!bar||bar.dataset.ready==='2')return;
+    bar.dataset.ready='2';
     var mobile=window.matchMedia('(max-width:700px)');
-    function bounds(){return {min:mobile.matches?130:150,max:Math.max(mobile.matches?220:260,Math.floor(window.innerHeight*(mobile.matches?0.68:0.72)))}}
-    function setHeight(value,save){
-      var b=bounds(),height=Math.max(b.min,Math.min(b.max,Math.round(value)));
-      body.style.height=height+'px';body.style.setProperty('--vip-chat-height',height+'px');
-      if(save){try{localStorage.setItem(key,String(height))}catch(e){}}
-      handle.setAttribute('aria-valuenow',String(height));
+    var key='sweetVipChatHeight:'+((document.body.classList.contains('role-vip')||document.body.dataset.role==='vip')?'vip':'main');
+    function limits(){return {min:mobile.matches?130:150,max:Math.max(mobile.matches?220:260,Math.floor(window.innerHeight*(mobile.matches?.68:.72)))}}
+    function apply(h,save){
+      var lim=limits();h=Math.max(lim.min,Math.min(lim.max,Math.round(h)));
+      body.style.setProperty('height',h+'px','important');
+      body.style.setProperty('min-height',lim.min+'px','important');
+      body.style.setProperty('max-height',lim.max+'px','important');
+      bar.setAttribute('aria-valuenow',String(h));
+      if(save){try{localStorage.setItem(key,String(h))}catch(e){}}
     }
-    try{var saved=Number(localStorage.getItem(key));if(Number.isFinite(saved)&&saved>0)setHeight(saved,false)}catch(e){}
-    var startY=0,startHeight=0,dragging=false,activePointer=null;
-    function move(e){if(!dragging)return;setHeight(startHeight+(e.clientY-startY),false);if(e.cancelable)e.preventDefault()}
-    function stop(){if(!dragging)return;dragging=false;handle.classList.remove('is-dragging');try{if(activePointer!==null)handle.releasePointerCapture(activePointer)}catch(e){};try{localStorage.setItem(key,String(Math.round(body.getBoundingClientRect().height)))}catch(e){};document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',stop);document.removeEventListener('pointercancel',stop)}
-    handle.addEventListener('pointerdown',function(e){
-      if(e.button!==undefined&&e.button!==0)return;
-      dragging=true;activePointer=e.pointerId;startY=e.clientY;startHeight=body.getBoundingClientRect().height;
-      handle.classList.add('is-dragging');try{handle.setPointerCapture(e.pointerId)}catch(err){}
-      document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);e.preventDefault();
-    });
-    handle.addEventListener('keydown',function(e){if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();setHeight(body.getBoundingClientRect().height+(e.key==='ArrowUp'?30:-30),true)});
-    handle.tabIndex=0;handle.setAttribute('aria-valuemin','130');handle.setAttribute('aria-valuemax','900');
-    window.addEventListener('resize',function(){setHeight(body.getBoundingClientRect().height,false)});
+    try{var old=Number(localStorage.getItem(key));if(Number.isFinite(old)&&old>0)apply(old,false)}catch(e){}
+    var active=false,y=0,h0=0,pointer=null;
+    function coord(e){return e.clientY}
+    function move(e){if(!active)return;apply(h0+(coord(e)-y),false);if(e.cancelable)e.preventDefault()}
+    function finish(){if(!active)return;active=false;bar.classList.remove('is-dragging');apply(body.getBoundingClientRect().height,true);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',finish);document.removeEventListener('pointercancel',finish);document.removeEventListener('touchmove',touchMove);document.removeEventListener('touchend',finish);document.removeEventListener('touchcancel',finish)}
+    function touchMove(e){if(!active||!e.touches||!e.touches.length)return;move({clientY:e.touches[0].clientY,cancelable:e.cancelable,preventDefault:function(){e.preventDefault()}})}
+    function begin(clientY,id,e){active=true;y=clientY;h0=body.getBoundingClientRect().height;pointer=id;bar.classList.add('is-dragging');document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);if(e&&e.cancelable)e.preventDefault()}
+    if(window.PointerEvent){
+      bar.addEventListener('pointerdown',function(e){if(e.button!==undefined&&e.button!==0)return;begin(e.clientY,e.pointerId,e);try{bar.setPointerCapture(e.pointerId)}catch(_){}});
+    }else{
+      bar.addEventListener('touchstart',function(e){if(e.touches&&e.touches.length)begin(e.touches[0].clientY,null,e)},{passive:false});
+      bar.addEventListener('mousedown',function(e){if(e.button===0)begin(e.clientY,null,e)});
+      document.addEventListener('touchmove',touchMove,{passive:false});
+      document.addEventListener('touchend',finish);document.addEventListener('touchcancel',finish);
+      document.addEventListener('mousemove',function(e){move(e)});document.addEventListener('mouseup',finish);
+    }
+    bar.addEventListener('keydown',function(e){if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();apply(body.getBoundingClientRect().height+(e.key==='ArrowUp'?35:-35),true)}});
+    bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-orientation','horizontal');
+    window.addEventListener('resize',function(){apply(body.getBoundingClientRect().height,false)});
+    bar.addEventListener('click',function(e){e.preventDefault()});
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initVipChatResize);else initVipChatResize();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)init()});
 })();
 </script>
 </body></html>
