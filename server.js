@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 
+
 const app = express();
 
 app.use(cors({ origin: true }));
@@ -88,6 +89,16 @@ const msgSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 }, { collection: 'messages', strict: false });
 
+const vipChatTranslationCacheSchema = new mongoose.Schema({
+  cacheKey: { type: String, unique: true, index: true },
+  sourceLanguage: String,
+  targetLanguage: String,
+  originalText: String,
+  translatedText: String,
+  createdAt: { type: Date, default: Date.now }
+}, { collection: 'vip_chat_translation_cache' });
+
+
 const auditSchema = new mongoose.Schema({
   adminId: mongoose.Schema.Types.ObjectId,
   action: String,
@@ -98,6 +109,7 @@ const auditSchema = new mongoose.Schema({
 }, { collection: 'admin_audits', strict: false });
 
 userSchema.index({ vipChannelPublicId: 1 }, { unique: true, partialFilterExpression: { vipChannelPublicId: { $type: 'number' } } });
+const VipChatTranslationCache = mongoose.model('VipChatTranslationCache', vipChatTranslationCacheSchema);
 const User = mongoose.model('AdminUser', userSchema);
 const vipChannelUserIdCounterSchema = new mongoose.Schema({ key: { type: String, unique: true }, value: { type: Number, default: 100010 } }, { collection: 'vip_channel_user_id_counters' });
 const VipChannelUserIdCounter = mongoose.model('VipChannelUserIdCounter', vipChannelUserIdCounterSchema);
@@ -3396,6 +3408,130 @@ app.get('/api/vip-channel-admin/transactions/:id/proof', vipChannelAdminAuth, (r
 app.get('/api/main-admin/vip-channel/transactions', auth, (req, res) => vipChannelTransactions(req, res, true));
 app.get('/api/vip-channel-admin/transactions', vipChannelAdminAuth, (req, res) => vipChannelTransactions(req, res, false));
 
+
+
+const VIP_TRANSLATION_LANGUAGES = new Set(['zh-CN', 'my', 'en']);
+const VIP_TRANSLATION_SOURCE_CODES = {
+  eng: 'en', hin: 'hi', mya: 'my', cmn: 'zh-CN', zho: 'zh-CN',
+  jpn: 'ja', kor: 'ko', ara: 'ar', rus: 'ru', spa: 'es', fra: 'fr',
+  deu: 'de', por: 'pt', ind: 'id', urd: 'ur', ben: 'bn', tam: 'ta',
+  tel: 'te', tha: 'th', vie: 'vi', tur: 'tr', ita: 'it', nld: 'nl',
+  pol: 'pl', ukr: 'uk', fas: 'fa', nep: 'ne', khm: 'km', lao: 'lo'
+};
+
+async function detectVipChatSourceLanguage(text) {
+  if (/[\\u1000-\\u109F]/u.test(text)) return 'my';
+  if (/[\\u4E00-\\u9FFF]/u.test(text)) return 'zh-CN';
+  if (/[\\u0900-\\u097F]/u.test(text)) return 'hi';
+  if (/[\\u0600-\\u06FF]/u.test(text)) return 'ar';
+  if (/[\\u3040-\\u30FF]/u.test(text)) return 'ja';
+  if (/[\\uAC00-\\uD7AF]/u.test(text)) return 'ko';
+  if (/[\\u0400-\\u04FF]/u.test(text)) return 'ru';
+  try {
+    const { franc } = await import('franc-min');
+    const detected = franc(text, { minLength: 1 });
+    if (VIP_TRANSLATION_SOURCE_CODES[detected]) return VIP_TRANSLATION_SOURCE_CODES[detected];
+  } catch (error) {
+    console.warn('VIP chat language detection fallback:', error.message);
+  }
+  return /[A-Za-z]/.test(text) ? 'en' : '';
+}
+
+function splitVipTranslationText(value, maxBytes = 450) {
+  const words = String(value).match(/\\S+\\s*/gu) || [String(value)];
+  const chunks = [];
+  let current = '';
+  for (const word of words) {
+    if (Buffer.byteLength(word, 'utf8') > maxBytes) {
+      if (current.trim()) chunks.push(current.trim());
+      current = '';
+      let part = '';
+      for (const character of Array.from(word)) {
+        if (Buffer.byteLength(part + character, 'utf8') > maxBytes && part) {
+          chunks.push(part.trim());
+          part = '';
+        }
+        part += character;
+      }
+      if (part.trim()) current = part;
+      continue;
+    }
+    if (current && Buffer.byteLength(current + word, 'utf8') > maxBytes) {
+      chunks.push(current.trim());
+      current = word;
+    } else current += word;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks.filter(Boolean);
+}
+
+async function translateVipChatMessage(req, res, isMain) {
+  try {
+    if (isMain && !isSuperAdmin(req))
+      return res.status(403).json({ success: false, message: 'Main admin only' });
+    const originalText = String(req.body?.text || '').trim();
+    const targetLanguage = String(req.body?.target || '');
+    if (!originalText) return res.status(400).json({ success: false, message: 'Message text is required' });
+    if (originalText.length > 2000) return res.status(400).json({ success: false, message: 'Message is too long to translate' });
+    if (!VIP_TRANSLATION_LANGUAGES.has(targetLanguage))
+      return res.status(400).json({ success: false, message: 'Unsupported translation language' });
+
+    const sourceLanguage = await detectVipChatSourceLanguage(originalText);
+    if (!sourceLanguage)
+      return res.status(422).json({ success: false, message: 'Could not detect the message language' });
+    if (sourceLanguage === targetLanguage || (sourceLanguage === 'zh-CN' && targetLanguage === 'zh-CN'))
+      return res.json({ success: true, translation: originalText, sourceLanguage, targetLanguage, cached: true });
+
+    const cacheKey = crypto.createHash('sha256')
+      .update(sourceLanguage + '|' + targetLanguage + '|' + originalText)
+      .digest('hex');
+    const cached = await VipChatTranslationCache.findOne({ cacheKey }).lean();
+    if (cached)
+      return res.json({ success: true, translation: cached.translatedText, sourceLanguage, targetLanguage, cached: true });
+
+    const chunks = splitVipTranslationText(originalText);
+    const translatedChunks = [];
+    for (const chunk of chunks) {
+      const params = new URLSearchParams({
+        q: chunk,
+        langpair: sourceLanguage + '|' + targetLanguage,
+        mt: '1'
+      });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch('https://api.mymemory.translated.net/get?' + params.toString(), {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal
+        });
+        if (!response.ok)
+          return res.status(response.status === 429 ? 429 : 502).json({ success: false, message: 'Translation service is temporarily unavailable' });
+        const data = await response.json();
+        const translated = String(data?.responseData?.translatedText || '').trim();
+        if (Number(data?.responseStatus) !== 200 || !translated || data?.quotaFinished)
+          return res.status(429).json({ success: false, message: 'Translation service quota is temporarily unavailable' });
+        translatedChunks.push(translated);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    const translation = translatedChunks.join(' ').trim();
+    await VipChatTranslationCache.updateOne(
+      { cacheKey },
+      { $set: { sourceLanguage, targetLanguage, originalText, translatedText: translation, createdAt: new Date() } },
+      { upsert: true }
+    );
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, translation, sourceLanguage, targetLanguage, cached: false });
+  } catch (error) {
+    console.error('VIP chat translation failed:', error.message);
+    return res.status(502).json({ success: false, message: 'Translation is unavailable right now' });
+  }
+}
+
+app.post('/api/main-admin/vip-channel/translate', auth, (req, res) => translateVipChatMessage(req, res, true));
+app.post('/api/vip-channel-admin/translate', vipChannelAdminAuth, (req, res) => translateVipChatMessage(req, res, false));
 
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
 const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
