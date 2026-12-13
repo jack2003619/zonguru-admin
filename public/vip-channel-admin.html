@@ -928,6 +928,11 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
 .vip-chat-translation{display:flex;flex-direction:column;gap:4px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(216,180,106,.28);font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;color:#f1d99f}
 .vip-chat-translation strong{font-size:10px;letter-spacing:.3px;color:#d8b46a}
 .vip-chat-translation-text{color:#f5e8c9;font-weight:500}
+/* High-contrast translation text on the light customer/user message bubble */
+.vip-chat-body .msg.user .vip-chat-translation{border-top:1px solid rgba(72,55,91,.22);background:rgba(75,57,96,.055);border-radius:7px;padding:8px;margin-top:9px;color:#382d48}
+.vip-chat-body .msg.user .vip-chat-translation strong{color:#59416f;font-weight:800}
+.vip-chat-body .msg.user .vip-chat-translation-text{color:#30243d;font-weight:600}
+
 @media(max-width:650px){.vip-chat-translation-toolbar{align-items:stretch;gap:8px}.vip-chat-translation-toolbar select{width:100%;min-width:0}.vip-chat-translation-toolbar span{font-size:10px}}
 #sweetLanguagePicker{position:relative;display:inline-flex;align-items:center}
 #sweetLanguageToggle{border-color:var(--gold);color:var(--gold);white-space:nowrap;padding:8px 11px;font-size:18px;min-width:40px}
