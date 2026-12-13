@@ -264,6 +264,7 @@ function logout(){stopVipChatPolling();stopVipChatNotificationPolling();stopVipT
 function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('dashboardRole').textContent=session.role==='main'?'MAIN ADMIN':'VIP ADMIN';document.body.classList.toggle('role-main',session.role==='main');document.body.classList.toggle('role-vip',session.role==='vip');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('mainTabs').classList.toggle('hidden',session.role!=='main');$('vipTabs').classList.toggle('hidden',session.role!=='vip');startVipChatNotificationPolling();startVipTransactionNotificationPolling();if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){
  document.body.classList.toggle('customer-service-focus',tab==='chat');
+ if(tab==='chat'&&window.resetSweetVipChatHeight)window.resetSweetVipChatHeight();
  ['dashboard','admins','users','registration-requests','activations','transactions','chat','media','deposit','notifications'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});
  ['mainAdmins','mainUsers','registrationRequests','mainActivations','mainTransactions','mainChat','vipMedia','mainDepositSettings','notificationsPanel'].forEach(x=>$(x).classList.add('hidden'));
  $('vipChatBack').classList.add('hidden');
@@ -646,6 +647,7 @@ function stopVipChatNotificationPolling(){
   updateVipChatBadges(0);
 }
 function openVipChatPanel(){
+  if(window.resetSweetVipChatHeight)window.resetSweetVipChatHeight();
   if(session?.role==='main'){showTab('chat');return}
   document.body.classList.add('customer-service-focus');
   ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipMedia'].forEach(id=>$(id).classList.add('hidden'));
@@ -1335,9 +1337,11 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
    body.style.setProperty('min-height',l.min+'px','important');body.style.setProperty('max-height',l.max+'px','important');
    bar.setAttribute('aria-valuenow',String(v));if(save){try{localStorage.setItem(key,String(v))}catch(_){}}
   }
-  // Start with a generous chat window matching the requested lower boundary, not the old short saved size.
-  const defaultHeight=Math.min(limits().max,Math.max(limits().min,Math.floor(innerHeight*(mobile()?.53:.58))));
-  try{const saved=Number(localStorage.getItem(key));apply(saved>=limits().min?saved:defaultHeight,false)}catch(_){apply(defaultHeight,false)}
+  // Always open Customer Service at a normal readable height; never restore a previously saved tiny viewport.
+  function defaultChatHeight(){return Math.min(limits().max,Math.max(mobile()?320:360,Math.floor(innerHeight*(mobile()?.53:.58))))}
+  function resetToDefault(){apply(defaultChatHeight(),false);try{localStorage.removeItem(key)}catch(_){}}
+  window.resetSweetVipChatHeight=resetToDefault;
+  resetToDefault();
   let dragging=false,y=0,h0=0,pid=null;
   function move(e){if(!dragging)return;apply(h0+(e.clientY-y),false);if(e.cancelable)e.preventDefault()}
   function end(){if(!dragging)return;dragging=false;bar.classList.remove('is-dragging');try{if(pid!==null)bar.releasePointerCapture(pid)}catch(_){};pid=null;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);try{localStorage.setItem(key,String(Math.round(body.getBoundingClientRect().height)))}catch(_){}}
