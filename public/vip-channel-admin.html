@@ -248,6 +248,7 @@ $('adminLoginForm')?.addEventListener('submit',function(event){event.preventDefa
 function logout(){stopVipChatPolling();stopVipChatNotificationPolling();stopVipTransactionNotificationPolling();session=null;sessionStorage.removeItem('vipChannelAdminSession');document.body.classList.remove('role-main','role-vip');$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('logout').classList.add('hidden');$('operations').classList.add('hidden');$('who').textContent=''}
 function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('logout').classList.remove('hidden');$('operations').classList.remove('hidden');$('who').textContent=(session.role==='main'?'MAIN ADMIN · ':'VIP ADMIN · ')+(session.admin.username||'');$('dashboardRole').textContent=session.role==='main'?'MAIN ADMIN':'VIP ADMIN';document.body.classList.toggle('role-main',session.role==='main');document.body.classList.toggle('role-vip',session.role==='vip');$('brandingPanel').classList.toggle('hidden',session.role!=='main');$('mainTabs').classList.toggle('hidden',session.role!=='main');$('vipTabs').classList.toggle('hidden',session.role!=='vip');startVipChatNotificationPolling();startVipTransactionNotificationPolling();if(session.role==='main'){loadBranding();loadMain()}else loadVip()}
 function showTab(tab){
+ document.body.classList.toggle('customer-service-focus',tab==='chat');
  ['dashboard','admins','users','registration-requests','activations','transactions','chat','media','deposit','notifications'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});
  ['mainAdmins','mainUsers','registrationRequests','mainActivations','mainTransactions','mainChat','vipMedia','mainDepositSettings','notificationsPanel'].forEach(x=>$(x).classList.add('hidden'));
  $('vipChatBack').classList.add('hidden');
@@ -630,12 +631,13 @@ function stopVipChatNotificationPolling(){
 }
 function openVipChatPanel(){
   if(session?.role==='main'){showTab('chat');return}
+  document.body.classList.add('customer-service-focus');
   ['vipInvitePanel','vipUsers','vipActivations','vipTransactions','vipMedia'].forEach(id=>$(id).classList.add('hidden'));
   $('mainChat').classList.remove('hidden');
   $('vipChatBack').classList.remove('hidden');
   loadVipChatUsers();
 }
-function closeVipChatPanel(){stopVipChatPolling();if(session?.role==='main')showTab('users');else loadVip()}
+function closeVipChatPanel(){stopVipChatPolling();document.body.classList.remove('customer-service-focus');if(session?.role==='main')showTab('users');else loadVip()}
 function stopVipChatPolling(){if(vipChatPollTimer){clearInterval(vipChatPollTimer);vipChatPollTimer=null}}
 function startVipChatPolling(){
   stopVipChatPolling();
