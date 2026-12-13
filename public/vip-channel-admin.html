@@ -684,12 +684,12 @@ async function loadVipChatUsers(){
 function renderVipChatUsers(){
   const q=String($('vipChatSearch')?.value||'').trim().toLowerCase();
   const rows=vipChatUsers.filter(u=>String(u.username||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.phone||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q));
-  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\')"><b>'+esc(u.username||'User')+'</b>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'<small>'+(u.isGuest?'Guest ID: '+esc(u.publicId||u.guestId):esc(u.email||u.phone||u._id))+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
+  $('vipChatUsers').innerHTML=rows.map(u=>'<button type="button" class="vip-chat-user '+(selectedVipChatUser&&String(selectedVipChatUser._id)===String(u._id)?'active':'')+'" onclick="openVipChatUser(\''+esc(u._id)+'\')"><span class="vip-chat-user-avatar">'+(u.avatarUrl?'<img src="'+esc(u.avatarUrl)+'" alt="">':'<span>👤</span>')+(u.online?'<i class="vip-chat-online-dot" title="Online"></i>':'')+'</span><span class="vip-chat-user-details"><b>'+esc(u.username||'User')+'</b><small>'+(u.isGuest?'Guest ID: '+esc(u.publicId||u.guestId):esc(u.email||u.phone||u._id))+'</small>'+(u.latestMessage?'<span class="vip-chat-preview">'+esc(u.latestMessage.text||(u.latestMessage.image?'📷 Image':'New message'))+'</span>':'')+'</span>'+(Number(u.unreadCount||0)>0?'<span class="vip-chat-unread">'+(Number(u.unreadCount)>99?'99+':Number(u.unreadCount))+'</span>':'')+'</button>').join('')||'<div class="vip-chat-empty">No matching VIP Channel users.</div>';
 }
 async function openVipChatUser(userId){
   selectedVipChatUser=vipChatUsers.find(u=>String(u._id)===String(userId));
   if(!selectedVipChatUser)return;
-  $('vipChatHead').textContent=(selectedVipChatUser.isGuest?'Guest User':(selectedVipChatUser.username||'User'))+' · '+(selectedVipChatUser.publicId||selectedVipChatUser.email||selectedVipChatUser.phone||selectedVipChatUser._id);
+  $('vipChatHead').innerHTML='<span class="vip-chat-head-avatar">'+(selectedVipChatUser.avatarUrl?'<img src="'+esc(selectedVipChatUser.avatarUrl)+'" alt="">':'<span>👤</span>')+(selectedVipChatUser.online?'<i class="vip-chat-online-dot"></i>':'')+'</span><span class="vip-chat-head-info"><b>'+esc(selectedVipChatUser.isGuest?'Guest User':(selectedVipChatUser.username||'User'))+'</b><small>'+(selectedVipChatUser.online?'<em class="vip-chat-online-label">Online</em>':'Offline')+' · '+esc(selectedVipChatUser.publicId||selectedVipChatUser.email||selectedVipChatUser.phone||selectedVipChatUser._id)+'</small></span>';
   renderVipChatUsers();
   await loadVipChatConversation();
   startVipChatPolling();
@@ -804,12 +804,13 @@ async function loadVipChatConversation(forceBottom=false){
     const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
     const d=await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId));
     const rows=Array.isArray(d.messages)?d.messages:[];
+    if(d.user&&selectedVipChatUser)selectedVipChatUser={...selectedVipChatUser,...d.user};
     vipChatCurrentMessages=rows;
     $('vipChatBody').innerHTML=rows.map(m=>{
       const sender=m.sender==='admin'?'admin':'user';
       const stamp=m.createdAt?new Date(m.createdAt).toLocaleString():'';
       const messageId=String(m._id||m.id||'');
-      return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div></div>';
+      return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div>'+(sender==='admin'?'<div class="vip-chat-seen '+(m.read?'is-seen':'')+'">'+(m.read?'<span>✓✓</span> Seen':'<span>✓</span> Sent')+'</div>':'')+'</div>';
     }).join('')||'<div class="vip-chat-empty">No messages yet. You can send the first reply.</div>';
     syncVipChatTranslationToggle();
     const body=$('vipChatBody');
