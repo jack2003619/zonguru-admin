@@ -666,3 +666,21 @@ html,body.sweet-premium-admin{color-scheme:dark!important}
  .sweet-premium-admin #mainChat .vip-chat-conversation{min-width:0!important;width:100%!important}
  .sweet-premium-admin #mainChat #vipChatBody.vip-chat-body{width:100%!important;max-width:none!important}
 }
+
+/* Customer Service opens at a normal readable height on every entry.
+   The draggable bar remains available for temporary user resizing. */
+.sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{
+  flex:1 1 auto!important;min-height:0!important;width:100%!important;
+}
+.sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{
+  height:58vh!important;min-height:360px!important;max-height:76vh!important;
+  flex:0 1 auto!important;overflow-y:auto!important;
+}
+@media(max-width:800px){
+ .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{
+   flex:1 1 auto!important;min-height:0!important;width:100%!important;
+ }
+ .sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{
+   height:53vh!important;min-height:320px!important;max-height:76vh!important;
+ }
+}
