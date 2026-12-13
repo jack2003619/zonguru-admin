@@ -153,6 +153,15 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 <h2>Customer Service · Live Chat</h2>
 <div class="actions"><button class="secondary" type="button" onclick="loadVipChatUsers()">Refresh Users</button><button id="vipChatBack" class="secondary hidden" type="button" onclick="closeVipChatPanel()">Back to VIP Channel</button></div>
 <div id="vipChatNotice" class="notice hidden"></div>
+<div class="vip-chat-translation-toolbar">
+  <label for="vipChatTranslationLanguage">Auto-translate messages to</label>
+  <select id="vipChatTranslationLanguage" aria-label="Choose customer service translation language">
+    <option value="zh-CN" selected>🇨🇳 Chinese (中文)</option>
+    <option value="my">🇲🇲 Myanmar (မြန်မာ)</option>
+    <option value="en">🇬🇧 English</option>
+  </select>
+  <span>Original messages remain unchanged. Setting is saved separately for each admin on this device.</span>
+</div>
 <div class="vip-chat-layout">
   <aside><input id="vipChatSearch" type="search" placeholder="Search VIP Channel users..." style="width:100%;padding:11px;border:1px solid #ddd5f0;border-radius:9px"><div id="vipChatUsers" class="vip-chat-users" style="margin-top:8px"><div class="vip-chat-empty">Loading users…</div></div></aside>
   <div class="vip-chat-conversation"><div id="vipChatHead" class="vip-chat-head">Select a user to open a conversation</div><div id="vipChatBody" class="vip-chat-body"><div class="vip-chat-empty">Choose a user from the list to view messages.</div></div><div class="vip-chat-compose"><textarea id="vipChatInput" placeholder="Write a reply to the user..." maxlength="2000"></textarea><button class="primary" type="button" onclick="sendVipChatReply()">Send</button></div></div>
@@ -632,6 +641,7 @@ function startVipChatPolling(){
   vipChatPollTimer=setInterval(()=>{if(!$('mainChat').classList.contains('hidden')&&selectedVipChatUser)loadVipChatConversation()},3000);
 }
 async function loadVipChatUsers(){
+  initVipChatTranslationSelector();
   const host=$('vipChatUsers');if(!host)return;
   host.innerHTML='<div class="vip-chat-empty">Loading users…</div>';
   try{
@@ -666,6 +676,75 @@ async function openVipChatUser(userId){
   await loadVipChatConversation();
   startVipChatPolling();
 }
+let vipChatCurrentMessages = [];
+let vipChatTranslationLanguage = 'zh-CN';
+const vipChatTranslationMemory = new Map();
+const vipChatTranslationInFlight = new Map();
+
+function initVipChatTranslationSelector(){
+  const select=$('vipChatTranslationLanguage');
+  if(!select)return;
+  const account=String(session?.username||session?.admin?.username||session?.vipChannelAdmin?.username||session?.user?.username||'account');
+  const storageKey='sweetVipChatTranslationLanguage:'+String(session?.role||'admin')+':'+account;
+  try{
+    const saved=localStorage.getItem(storageKey);
+    if(['zh-CN','my','en'].includes(saved))select.value=saved;
+  }catch(error){}
+  vipChatTranslationLanguage=select.value||'zh-CN';
+  if(select.dataset.bound==='1')return;
+  select.dataset.bound='1';
+  select.addEventListener('change',()=>{
+    vipChatTranslationLanguage=['zh-CN','my','en'].includes(select.value)?select.value:'zh-CN';
+    try{localStorage.setItem(storageKey,vipChatTranslationLanguage)}catch(error){}
+    if(vipChatCurrentMessages.length)translateVisibleVipChatMessages(vipChatCurrentMessages);
+  });
+}
+
+function vipChatTranslationLabel(){
+  return vipChatTranslationLanguage==='my'?'မြန်မာဘာသာပြန်':
+    vipChatTranslationLanguage==='en'?'English translation':'中文翻译';
+}
+
+async function translateVipChatText(originalText,target){
+  const cacheKey=target+'|'+originalText;
+  if(vipChatTranslationMemory.has(cacheKey))return vipChatTranslationMemory.get(cacheKey);
+  if(vipChatTranslationInFlight.has(cacheKey))return vipChatTranslationInFlight.get(cacheKey);
+  const path=session?.role==='main'?'/api/main-admin/vip-channel/translate':'/api/vip-channel-admin/translate';
+  const promise=request(path,{method:'POST',body:JSON.stringify({text:originalText,target})})
+    .then(data=>{
+      const translated=String(data.translation||'').trim();
+      if(!translated)throw new Error('No translation returned');
+      vipChatTranslationMemory.set(cacheKey,translated);
+      return translated;
+    })
+    .finally(()=>vipChatTranslationInFlight.delete(cacheKey));
+  vipChatTranslationInFlight.set(cacheKey,promise);
+  return promise;
+}
+
+async function translateVisibleVipChatMessages(rows){
+  const body=$('vipChatBody');
+  if(!body)return;
+  const target=vipChatTranslationLanguage;
+  const label=vipChatTranslationLabel();
+  const rowById=new Map((rows||[]).map(m=>[String(m._id||m.id||''),m]));
+  const spans=Array.from(body.querySelectorAll('.vip-chat-translation'));
+  for(const span of spans){
+    if(target!==vipChatTranslationLanguage)return;
+    const message=rowById.get(String(span.dataset.messageId||''));
+    const originalText=String(message?.text||'').trim();
+    if(!originalText)continue;
+    span.innerHTML='<strong>'+label+'</strong><span class="vip-chat-translation-text">Translating…</span>';
+    const output=span.querySelector('.vip-chat-translation-text');
+    try{
+      const translated=await translateVipChatText(originalText,target);
+      if(target===vipChatTranslationLanguage&&output?.isConnected)output.textContent=translated;
+    }catch(error){
+      if(target===vipChatTranslationLanguage&&output?.isConnected)output.textContent='Translation unavailable: '+String(error.message||'Please try again later.');
+    }
+  }
+}
+
 async function loadVipChatConversation(){
   if(!selectedVipChatUser||vipChatBusy)return;
   vipChatBusy=true;
@@ -674,12 +753,15 @@ async function loadVipChatConversation(){
     const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
     const d=await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId));
     const rows=Array.isArray(d.messages)?d.messages:[];
+    vipChatCurrentMessages=rows;
     $('vipChatBody').innerHTML=rows.map(m=>{
       const sender=m.sender==='admin'?'admin':'user';
       const stamp=m.createdAt?new Date(m.createdAt).toLocaleString():'';
-      return '<div class="msg '+sender+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+'<div class="small">'+esc(stamp)+'</div></div>';
+      const messageId=String(m._id||m.id||'');
+      return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div></div>';
     }).join('')||'<div class="vip-chat-empty">No messages yet. You can send the first reply.</div>';
     const body=$('vipChatBody');body.scrollTop=body.scrollHeight;
+    translateVisibleVipChatMessages(rows);
     await refreshVipChatNotifications();
     hide('vipChatNotice');
   }catch(e){notice('vipChatNotice',e.message,'bad')}
@@ -836,6 +918,14 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
 </script>
 
 <style>
+.vip-chat-translation-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 14px;padding:11px 12px;border:1px solid rgba(216,180,106,.45);border-radius:10px;background:rgba(216,180,106,.07)}
+.vip-chat-translation-toolbar label{font-size:12px;font-weight:700;color:var(--gold)}
+.vip-chat-translation-toolbar select{max-width:100%;min-width:170px;padding:9px 11px;border-radius:8px;border:1px solid var(--gold);background:#0b1018;color:var(--text);font:inherit}
+.vip-chat-translation-toolbar span{font-size:11px;color:var(--muted);flex:1 1 100%}
+.vip-chat-translation{display:flex;flex-direction:column;gap:4px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(216,180,106,.28);font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;color:#f1d99f}
+.vip-chat-translation strong{font-size:10px;letter-spacing:.3px;color:#d8b46a}
+.vip-chat-translation-text{color:#f5e8c9;font-weight:500}
+@media(max-width:650px){.vip-chat-translation-toolbar{align-items:stretch;gap:8px}.vip-chat-translation-toolbar select{width:100%;min-width:0}.vip-chat-translation-toolbar span{font-size:10px}}
 #sweetLanguagePicker{position:relative;display:inline-flex;align-items:center}
 #sweetLanguageToggle{border-color:var(--gold);color:var(--gold);white-space:nowrap;padding:8px 11px;font-size:18px;min-width:40px}
 .sweet-language-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:10020;min-width:142px;padding:6px;background:#171d28;border:1px solid var(--gold);border-radius:10px;box-shadow:0 10px 28px #0008}
