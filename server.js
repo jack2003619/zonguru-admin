@@ -3420,13 +3420,13 @@ const VIP_TRANSLATION_SOURCE_CODES = {
 };
 
 async function detectVipChatSourceLanguage(text) {
-  if (/[\\u1000-\\u109F]/u.test(text)) return 'my';
-  if (/[\\u4E00-\\u9FFF]/u.test(text)) return 'zh-CN';
-  if (/[\\u0900-\\u097F]/u.test(text)) return 'hi';
-  if (/[\\u0600-\\u06FF]/u.test(text)) return 'ar';
-  if (/[\\u3040-\\u30FF]/u.test(text)) return 'ja';
-  if (/[\\uAC00-\\uD7AF]/u.test(text)) return 'ko';
-  if (/[\\u0400-\\u04FF]/u.test(text)) return 'ru';
+  if (/[\u1000-\u109F]/u.test(text)) return 'my';
+  if (/[\u4E00-\u9FFF]/u.test(text)) return 'zh-CN';
+  if (/[\u0900-\u097F]/u.test(text)) return 'hi';
+  if (/[\u0600-\u06FF]/u.test(text)) return 'ar';
+  if (/[\u3040-\u30FF]/u.test(text)) return 'ja';
+  if (/[\uAC00-\uD7AF]/u.test(text)) return 'ko';
+  if (/[\u0400-\u04FF]/u.test(text)) return 'ru';
   try {
     const { franc } = await import('franc-min');
     const detected = franc(text, { minLength: 1 });
@@ -3438,7 +3438,7 @@ async function detectVipChatSourceLanguage(text) {
 }
 
 function splitVipTranslationText(value, maxBytes = 450) {
-  const words = String(value).match(/\\S+\\s*/gu) || [String(value)];
+  const words = String(value).match(/\S+\s*/gu) || [String(value)];
   const chunks = [];
   let current = '';
   for (const word of words) {
