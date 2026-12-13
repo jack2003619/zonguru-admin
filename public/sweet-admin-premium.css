@@ -619,3 +619,14 @@ html,body.sweet-premium-admin{color-scheme:dark!important}
     height:calc(100vh - 126px)!important;
   }
 }
+
+/* FINAL FIX: make chat viewport height user-controlled; flex:1 previously swallowed the resize. */
+.sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{display:flex!important;flex-direction:column!important;min-height:0!important;height:100%!important;overflow:hidden!important}
+.sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{flex:0 1 auto!important;min-height:130px!important;max-height:78vh!important;box-sizing:border-box!important;overflow-y:auto!important}
+.sweet-premium-admin.customer-service-focus #mainChat #vipChatResizeHandle{display:flex!important;flex:0 0 30px!important;height:30px!important;min-height:30px!important;width:100%!important;position:relative!important;z-index:100!important;align-items:center!important;justify-content:center!important;cursor:ns-resize!important;touch-action:none!important;pointer-events:auto!important;user-select:none!important;-webkit-user-select:none!important}
+.sweet-premium-admin.customer-service-focus #mainChat #vipChatResizeHandle:before{content:""!important;display:block!important;width:68px!important;height:6px!important;border-radius:8px!important;background:#d5ad57!important;box-shadow:0 0 0 3px #d5ad5733!important}
+.sweet-premium-admin.customer-service-focus #mainChat #vipChatResizeHandle.is-dragging:before{background:#ffe09a!important;transform:scaleX(1.2)!important}
+@media(max-width:800px){
+ .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{flex:1 1 0!important;height:auto!important;overflow:hidden!important}
+ .sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{flex:0 1 auto!important;min-height:130px!important;max-height:78vh!important}
+}
