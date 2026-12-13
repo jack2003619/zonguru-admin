@@ -662,7 +662,7 @@ html,body.sweet-premium-admin{color-scheme:dark!important}
 .vip-chat-seen.is-seen{color:#38aaff;font-weight:800}
 .vip-chat-seen span{font-size:13px;letter-spacing:-2px;margin-right:4px}
 @media(min-width:900px){
- .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-layout{grid-template-columns:minmax(240px,290px) minmax(0,1fr)!important;gap:16px!important}
- .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{min-width:0!important;width:100%!important}
- .sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{width:100%!important;max-width:none!important}
+ .sweet-premium-admin #mainChat .vip-chat-layout{grid-template-columns:minmax(240px,290px) minmax(0,1fr)!important;gap:16px!important}
+ .sweet-premium-admin #mainChat .vip-chat-conversation{min-width:0!important;width:100%!important}
+ .sweet-premium-admin #mainChat #vipChatBody.vip-chat-body{width:100%!important;max-width:none!important}
 }
