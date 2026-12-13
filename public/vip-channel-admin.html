@@ -681,13 +681,16 @@ let vipChatTranslationLanguage = 'zh-CN';
 const vipChatTranslationMemory = new Map();
 const vipChatTranslationInFlight = new Map();
 
+function vipChatTranslationStorageKey(){
+  const account=String(session?.username||session?.admin?.username||session?.vipChannelAdmin?.username||session?.user?.username||'account');
+  return 'sweetVipChatTranslationLanguage:'+String(session?.role||'admin')+':'+account;
+}
 function initVipChatTranslationSelector(){
   const select=$('vipChatTranslationLanguage');
   if(!select)return;
-  const account=String(session?.username||session?.admin?.username||session?.vipChannelAdmin?.username||session?.user?.username||'account');
-  const storageKey='sweetVipChatTranslationLanguage:'+String(session?.role||'admin')+':'+account;
+  select.value='zh-CN';
   try{
-    const saved=localStorage.getItem(storageKey);
+    const saved=localStorage.getItem(vipChatTranslationStorageKey());
     if(['zh-CN','my','en'].includes(saved))select.value=saved;
   }catch(error){}
   vipChatTranslationLanguage=select.value||'zh-CN';
@@ -695,7 +698,7 @@ function initVipChatTranslationSelector(){
   select.dataset.bound='1';
   select.addEventListener('change',()=>{
     vipChatTranslationLanguage=['zh-CN','my','en'].includes(select.value)?select.value:'zh-CN';
-    try{localStorage.setItem(storageKey,vipChatTranslationLanguage)}catch(error){}
+    try{localStorage.setItem(vipChatTranslationStorageKey(),vipChatTranslationLanguage)}catch(error){}
     if(vipChatCurrentMessages.length)translateVisibleVipChatMessages(vipChatCurrentMessages);
   });
 }
