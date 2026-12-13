@@ -180,7 +180,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </div>
 <div class="vip-chat-layout">
   <aside><input id="vipChatSearch" type="search" placeholder="Search VIP Channel users..." style="width:100%;padding:11px;border:1px solid #ddd5f0;border-radius:9px"><div id="vipChatUsers" class="vip-chat-users" style="margin-top:8px"><div class="vip-chat-empty">Loading users…</div></div></aside>
-  <div class="vip-chat-conversation"><div id="vipChatHead" class="vip-chat-head">Select a user to open a conversation</div><div id="vipChatBody" class="vip-chat-body"><div class="vip-chat-empty">Choose a user from the list to view messages.</div></div><div id="vipChatResizeHandle" class="vip-chat-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Drag to resize conversation" title="Drag up or down to resize conversation"></div><div class="vip-chat-compose"><textarea id="vipChatInput" placeholder="Write a reply to the user..." maxlength="2000"></textarea><button class="primary" type="button" onclick="sendVipChatReply()">Send</button></div></div>
+  <div class="vip-chat-conversation"><div id="vipChatHead" class="vip-chat-head">Select a user to open a conversation</div><div id="vipChatBody" class="vip-chat-body"><div class="vip-chat-empty">Choose a user from the list to view messages.</div></div><div class="vip-chat-compose"><textarea id="vipChatInput" placeholder="Write a reply to the user..." maxlength="2000"></textarea><button class="primary" type="button" onclick="sendVipChatReply()">Send</button></div><div id="vipChatResizeHandle" class="vip-chat-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Drag to resize conversation" title="Drag up or down to resize conversation"></div></div>
 </div>
 </section>
 <section id="adminTablePanel" class="panel hidden"><h2>VIP Admin Accounts & Invite Codes</h2><div class="tablewrap"><table><thead><tr><th>Admin</th><th>Status</th><th>Users</th><th>Rate</th><th>Limits (USDT)</th><th>Invite Code</th><th>Customer Service</th><th>Controls</th></tr></thead><tbody id="adminRows"></tbody></table></div><p class="muted" style="margin-top:12px">VIP Admins can only access users assigned to their own VIP invite code. Main Admin retains global control.</p></section>
@@ -1318,41 +1318,26 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
 (function(){
  function init(){
   const body=document.getElementById('vipChatBody'),bar=document.getElementById('vipChatResizeHandle');
-  if(!body||!bar||bar.dataset.ready==='3')return;
-  bar.dataset.ready='3';
+  if(!body||!bar||bar.dataset.ready==='4')return;bar.dataset.ready='4';
   const mobile=()=>matchMedia('(max-width:800px)').matches;
-  const role=()=>document.body.classList.contains('role-vip')?'vip':'main';
-  const key='sweetVipChatHeight:'+role();
-  function maxHeight(){
-   const parent=bar.parentElement,head=document.getElementById('vipChatHead'),compose=bar.nextElementSibling;
-   const available=parent?parent.clientHeight:innerHeight;
-   const fixed=(head?.getBoundingClientRect().height||0)+(compose?.getBoundingClientRect().height||0)+bar.getBoundingClientRect().height+34;
-   return Math.max(130,Math.min(Math.floor(innerHeight*.78),Math.floor(available-fixed)));
+  const key='sweetVipChatHeight:'+ (document.body.classList.contains('role-vip')?'vip':'main');
+  function limits(){return {min:mobile()?160:180,max:Math.max(240,Math.floor(innerHeight*.76))}}
+  function apply(h,save){
+   const l=limits(),v=Math.max(l.min,Math.min(l.max,Math.round(h)));
+   body.style.setProperty('height',v+'px','important');body.style.setProperty('flex','0 1 auto','important');
+   body.style.setProperty('min-height',l.min+'px','important');body.style.setProperty('max-height',l.max+'px','important');
+   bar.setAttribute('aria-valuenow',String(v));if(save){try{localStorage.setItem(key,String(v))}catch(_){}}
   }
-  function setHeight(value,save){
-   const min=mobile()?130:150, max=maxHeight();
-   const height=Math.round(Math.max(min,Math.min(max,value)));
-   body.style.setProperty('height',height+'px','important');
-   body.style.setProperty('flex','0 1 auto','important');
-   body.style.setProperty('min-height',min+'px','important');
-   body.style.setProperty('max-height',max+'px','important');
-   bar.setAttribute('aria-valuenow',String(height));
-   if(save){try{localStorage.setItem(key,String(height))}catch(e){}}
-  }
-  try{const saved=Number(localStorage.getItem(key));if(saved>0&&Number.isFinite(saved))setHeight(saved,false);else setHeight(mobile()?330:390,false)}catch(e){setHeight(mobile()?330:390,false)}
-  let dragging=false,startY=0,startH=0,pid=null;
-  function move(e){if(!dragging)return;setHeight(startH+(e.clientY-startY),false);if(e.cancelable)e.preventDefault()}
-  function end(){if(!dragging)return;dragging=false;bar.classList.remove('is-dragging');try{if(pid!==null)bar.releasePointerCapture(pid)}catch(_){};pid=null;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);setHeight(body.getBoundingClientRect().height,true)}
-  bar.addEventListener('pointerdown',e=>{
-   if(e.button!==undefined&&e.button!==0)return;
-   dragging=true;startY=e.clientY;startH=body.getBoundingClientRect().height;pid=e.pointerId;
-   bar.classList.add('is-dragging');try{bar.setPointerCapture(pid)}catch(_){}
-   document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);e.preventDefault();
-  });
-  bar.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setHeight(body.getBoundingClientRect().height+(e.key==='ArrowUp'?35:-35),true)}});
+  // Start with a generous chat window matching the requested lower boundary, not the old short saved size.
+  const defaultHeight=Math.min(limits().max,Math.max(limits().min,Math.floor(innerHeight*(mobile()?.53:.58))));
+  try{const saved=Number(localStorage.getItem(key));apply(saved>=limits().min?saved:defaultHeight,false)}catch(_){apply(defaultHeight,false)}
+  let dragging=false,y=0,h0=0,pid=null;
+  function move(e){if(!dragging)return;apply(h0+(e.clientY-y),false);if(e.cancelable)e.preventDefault()}
+  function end(){if(!dragging)return;dragging=false;bar.classList.remove('is-dragging');try{if(pid!==null)bar.releasePointerCapture(pid)}catch(_){};pid=null;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);try{localStorage.setItem(key,String(Math.round(body.getBoundingClientRect().height)))}catch(_){}}
+  bar.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;dragging=true;y=e.clientY;h0=body.getBoundingClientRect().height;pid=e.pointerId;bar.classList.add('is-dragging');try{bar.setPointerCapture(pid)}catch(_){};document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);e.preventDefault()});
+  bar.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();apply(body.getBoundingClientRect().height+(e.key==='ArrowUp'?35:-35),true)}});
   bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-orientation','horizontal');
-  addEventListener('resize',()=>setHeight(body.getBoundingClientRect().height,false));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&body.isConnected)setHeight(body.getBoundingClientRect().height,false)});
+  addEventListener('resize',()=>apply(body.getBoundingClientRect().height,false));
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
