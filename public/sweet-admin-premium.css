@@ -645,3 +645,24 @@ html,body.sweet-premium-admin{color-scheme:dark!important}
  .sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{height:53vh!important;min-height:160px!important;max-height:76vh!important}
  .sweet-premium-admin.customer-service-focus #mainChat #vipChatResizeHandle{height:30px!important;min-height:30px!important}
 }
+
+/* Sweet VIP online presence, read receipts, and desktop-wide conversation. */
+.vip-chat-user{display:flex!important;align-items:center!important;gap:10px!important}
+.vip-chat-user-avatar,.vip-chat-head-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;overflow:visible;background:#302516;color:#f3dfb1;border:1px solid #806333}
+.vip-chat-user-avatar img,.vip-chat-head-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.vip-chat-user-avatar>span,.vip-chat-head-avatar>span{font-size:20px}
+.vip-chat-online-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #17130d;box-shadow:0 0 0 1px #22c55e55}
+.vip-chat-user-details{display:flex;flex-direction:column;min-width:0;flex:1}
+.vip-chat-user-details>b,.vip-chat-user-details small{overflow-wrap:anywhere}
+.vip-chat-head{display:flex!important;align-items:center;gap:11px}
+.vip-chat-head-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vip-chat-head-info small{font-size:11px;color:#d2c3a5;font-weight:500}
+.vip-chat-online-label{color:#35d17b;font-style:normal;font-weight:800}
+.vip-chat-seen{margin-top:4px;text-align:right;font-size:10px;color:#a99a7b;line-height:1.2}
+.vip-chat-seen.is-seen{color:#38aaff;font-weight:800}
+.vip-chat-seen span{font-size:13px;letter-spacing:-2px;margin-right:4px}
+@media(min-width:900px){
+ .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-layout{grid-template-columns:minmax(240px,290px) minmax(0,1fr)!important;gap:16px!important}
+ .sweet-premium-admin.customer-service-focus #mainChat .vip-chat-conversation{min-width:0!important;width:100%!important}
+ .sweet-premium-admin.customer-service-focus #mainChat #vipChatBody.vip-chat-body{width:100%!important;max-width:none!important}
+}
