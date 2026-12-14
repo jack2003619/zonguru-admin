@@ -3599,7 +3599,7 @@ function mainAdminOnly(req, res, next) {
 app.get('/api/main-admin/control-center/overview', auth, mainAdminOnly, async (req, res) => {
   try {
     const [userCount, vipAdminCount, pendingTransactions, pendingRegistrations] = await Promise.all([
-      User.countDocuments(vipChannelUserFilterForMain()),
+      User.countDocuments({ role: 'user' }),
       VipChannelAdmin.countDocuments({}),
       Transaction.countDocuments({ type: { $in: ['deposit', 'withdrawal', 'withdraw'] }, status: 'pending' }),
       SweetRegistrationRequest.countDocuments({ status: 'pending' })
