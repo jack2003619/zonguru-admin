@@ -234,6 +234,21 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
  <p class="muted">Recent actions recorded by the admin API. This page is read-only.</p>
  <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody id="mainControlCenterAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
  <div class="panel" style="margin-top:18px">
+
+  <div class="panel" style="margin-top:18px">
+   <h3>Sweet VIP Channel Global Controls</h3>
+   <p class="muted">These settings apply only to Sweet VIP Channel users. Existing Zonguru registration and login behavior is not changed.</p>
+   <div id="vipControlStatus" class="notice">Loading platform controls…</div>
+   <div class="grid" style="margin-top:12px">
+    <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlMaintenance" type="checkbox" style="width:18px;height:18px"> <span><b>Maintenance Mode</b><small class="muted" style="display:block">Temporarily blocks Sweet VIP Channel login and registration.</small></span></label>
+    <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlRegistration" type="checkbox" checked style="width:18px;height:18px"> <span><b>Allow New Registrations</b><small class="muted" style="display:block">Controls new Sweet VIP Channel registrations only.</small></span></label>
+    <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlLogin" type="checkbox" checked style="width:18px;height:18px"> <span><b>Allow User Login</b><small class="muted" style="display:block">Controls login for existing Sweet VIP Channel users only.</small></span></label>
+   </div>
+   <div class="actions" style="margin-top:14px"><button type="button" class="primary" id="vipControlSave" onclick="saveVipChannelControls()">Save Platform Controls</button><button type="button" onclick="loadVipChannelControls()">Refresh</button></div>
+   <p class="muted" id="vipControlUpdatedAt"></p>
+   <h3 style="margin-top:20px">Platform Control Change History</h3>
+   <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Changes</th><th>IP Address</th></tr></thead><tbody id="vipControlAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+  </div>
   <h3>Two-Factor Authentication</h3>
   <p class="muted">Add an authenticator app code to protect the Main Admin login. Setup is optional until you enable it.</p>
   <div id="cc2faStatus" class="notice">Checking 2FA status…</div>
@@ -363,6 +378,46 @@ async function disableMainAdmin2FA(){
   await loadMainControlCenter();
  }catch(error){notice('mainControlCenterMessage',error.message||'Unable to disable 2FA','bad')}
 }
+
+async function loadVipChannelControls(){
+ if(session?.role!=='main')return;
+ try{
+  const [data,audit]=await Promise.all([
+   request('/api/main-admin/control-center/vip-channel-controls'),
+   request('/api/main-admin/control-center/vip-channel-controls/audit?limit=50')
+  ]);
+  const v=data.settings||{};
+  $('vipControlMaintenance').checked=Boolean(v.maintenanceEnabled);
+  $('vipControlRegistration').checked=v.registrationEnabled!==false;
+  $('vipControlLogin').checked=v.loginEnabled!==false;
+  $('vipControlUpdatedAt').textContent=v.updatedAt?'Last updated: '+fmtDate(v.updatedAt):'Default settings are active.';
+  const rows=Array.isArray(audit.records)?audit.records:[];
+  $('vipControlAuditRows').innerHTML=rows.map(row=>{
+   const changes=Object.entries(row.changes||{}).map(([k,val])=>k+': '+(val?'ON':'OFF')).join(' · ');
+   return '<tr><td>'+esc(row.createdAt?fmtDate(row.createdAt):'—')+'</td><td>'+esc(row.actor||'Main Admin')+'</td><td>'+esc(changes||'—')+'</td><td>'+esc(row.ip||'—')+'</td></tr>';
+  }).join('')||'<tr><td colspan="4">No control changes recorded.</td></tr>';
+  $('vipControlStatus').textContent='Settings loaded. Changes affect Sweet VIP Channel users only.';
+  $('vipControlStatus').className='notice ok';
+ }catch(error){
+  notice('vipControlStatus',error.message||'Unable to load platform controls','bad');
+ }
+}
+async function saveVipChannelControls(){
+ const button=$('vipControlSave');
+ button.disabled=true;
+ try{
+  const body={
+   maintenanceEnabled:$('vipControlMaintenance').checked,
+   registrationEnabled:$('vipControlRegistration').checked,
+   loginEnabled:$('vipControlLogin').checked
+  };
+  await request('/api/main-admin/control-center/vip-channel-controls',{method:'PUT',body:JSON.stringify(body)});
+  notice('vipControlStatus','Sweet VIP Channel controls saved successfully.','ok');
+  await loadVipChannelControls();
+ }catch(error){
+  notice('vipControlStatus',error.message||'Unable to save platform controls','bad');
+ }finally{button.disabled=false;}
+}
 async function loadMainControlCenter(){
  if(session?.role!=='main')return;
  try{
@@ -388,6 +443,7 @@ async function loadMainControlCenter(){
   const loginRows=Array.isArray(loginHistory.logins)?loginHistory.logins:[];
   $('mainAdminLoginHistoryRows').innerHTML=loginRows.map(row=>'<tr><td>'+esc(row.createdAt?fmtDate(row.createdAt):'—')+'</td><td>'+esc(row.username||'Main Admin')+'</td><td>'+esc(row.ip||'Not recorded')+'</td><td>'+esc(row.userAgent||'Not recorded')+'</td></tr>').join('')||'<tr><td colspan="4">No login history yet.</td></tr>';
   $('mainControlCenterMessage').classList.add('hidden');
+  await loadVipChannelControls();
  }catch(error){notice('mainControlCenterMessage',error.message||'Unable to load control center','bad');$('mainControlCenterAuditRows').innerHTML='<tr><td colspan="4">Unable to load activity logs.</td></tr>'}
 }
 function showTab(tab){
