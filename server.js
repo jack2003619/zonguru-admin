@@ -3265,7 +3265,7 @@ async function vipChannelDashboardSummary(req, res, isMain) {
     else if (range === 'custom') {
       const from = String(req.query.from || '');
       const to = String(req.query.to || '');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(to))
+      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(from) || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(to))
         return res.status(400).json({ success: false, message: 'Choose a valid custom date range.' });
       startDate = new Date(from + 'T00:00:00.000Z');
       const lastDay = new Date(to + 'T00:00:00.000Z');
