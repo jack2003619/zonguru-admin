@@ -315,7 +315,7 @@ function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classLi
 function hideAdminViews(){
  document.querySelectorAll('.admin-content > .panel').forEach(panel=>panel.classList.add('hidden'));
 }
-async async function loadMainControlCenter(){
+async function loadMainControlCenter(){
  if(session?.role!=='main')return;
  try{
   const [overview,audit]=await Promise.all([
