@@ -346,7 +346,7 @@ async function setupMainAdmin2FA(){
 }
 async function enableMainAdmin2FA(){
  const code=String($('cc2faCode')?.value||'').trim();
- if(!/^\\d{6}$/.test(code))return notice('mainControlCenterMessage','Enter a valid 6-digit authenticator code.','bad');
+ if(!/^\d{6}$/.test(code))return notice('mainControlCenterMessage','Enter a valid 6-digit authenticator code.','bad');
  try{
   await request('/api/main-admin/control-center/security/2fa/enable',{method:'POST',body:JSON.stringify({code})});
   $('cc2faCode').value='';$('cc2faSetup').classList.add('hidden');
