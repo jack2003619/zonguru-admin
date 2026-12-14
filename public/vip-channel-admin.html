@@ -131,7 +131,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </form><div id="loginMsg" class="notice hidden" role="alert" aria-live="polite"></div>
 </section>
 <section id="appPanel" class="hidden">
-<div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="registration-requests" onclick="showTab('registration-requests')">Registration Requests</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions <span id="mainTransactionBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="chat" onclick="showTab('chat')">Customer Service <span id="mainChatBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button><button data-tab="notifications" onclick="showTab('notifications')">System Notifications &amp; USD Bonuses</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel" onclick="showVipRegistrationPanel('vipInvitePanel')">Invite Code &amp; Support</a><a href="#vipUsers" onclick="showVipRegistrationPanel('vipUsers')">My Users</a><button type="button" onclick="loadVipRegistrationRequests()">Registration Requests</button><a href="#vipActivations" onclick="showVipRegistrationPanel('vipActivations')">Activation Records</a><a href="#vipTransactions" onclick="openVipTransactions()">Transactions <span id="vipTransactionBadge" class="chat-notification-badge hidden">0</span></a><button type="button" onclick="openVipChatPanel()">Customer Service <span id="vipChatBadge" class="chat-notification-badge hidden">0</span></button><button type="button" onclick="openSweetNoticePanel()">System Notifications &amp; USD Bonuses</button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
+<div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="registration-requests" onclick="showTab('registration-requests')">Registration Requests</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions <span id="mainTransactionBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="chat" onclick="showTab('chat')">Customer Service <span id="mainChatBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button><button data-tab="notifications" onclick="showTab('notifications')">System Notifications &amp; USD Bonuses</button><button data-tab="control-center" onclick="showTab('control-center')">System Control Center</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel" onclick="showVipRegistrationPanel('vipInvitePanel')">Invite Code &amp; Support</a><a href="#vipUsers" onclick="showVipRegistrationPanel('vipUsers')">My Users</a><button type="button" onclick="loadVipRegistrationRequests()">Registration Requests</button><a href="#vipActivations" onclick="showVipRegistrationPanel('vipActivations')">Activation Records</a><a href="#vipTransactions" onclick="openVipTransactions()">Transactions <span id="vipTransactionBadge" class="chat-notification-badge hidden">0</span></a><button type="button" onclick="openVipChatPanel()">Customer Service <span id="vipChatBadge" class="chat-notification-badge hidden">0</span></button><button type="button" onclick="openSweetNoticePanel()">System Notifications &amp; USD Bonuses</button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
 <div id="dashboardStatsPanel" class="panel dashboard-stats-panel"><div class="dashboard-heading"><div><h2>Dashboard Overview</h2><p class="muted">Sweet VIP Channel administration</p></div><span class="dashboard-role" id="dashboardRole">ADMIN</span></div><div class="statgrid" id="stats"></div>
 <div class="sweet-finance-controls" aria-label="Financial dashboard date filter">
  <label>Period <select id="sweetFinanceRange" onchange="handleSweetFinanceRangeChange()"><option value="7d">Last 7 Days</option><option value="30d" selected>Last 30 Days</option><option value="month">This Month</option><option value="custom">Custom Range</option></select></label>
@@ -217,6 +217,23 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </div>
 </section>
 <section id="adminTablePanel" class="panel hidden"><h2>VIP Admin Accounts & Invite Codes</h2><div class="tablewrap"><table><thead><tr><th>Admin</th><th>Status</th><th>Users</th><th>Rate</th><th>Limits (USDT)</th><th>Invite Code</th><th>Customer Service</th><th>Controls</th></tr></thead><tbody id="adminRows"></tbody></table></div><p class="muted" style="margin-top:12px">VIP Admins can only access users assigned to their own VIP invite code. Main Admin retains global control.</p></section>
+
+<section id="mainControlCenter" class="panel hidden">
+ <div class="dashboard-heading"><div><h2>System Control Center</h2><p class="muted">Main Admin only · Operational status and administrator activity</p></div><button type="button" class="primary" onclick="loadMainControlCenter()">Refresh</button></div>
+ <div id="mainControlCenterMessage" class="notice hidden" role="status" aria-live="polite"></div>
+ <div class="statgrid" id="mainControlCenterStats">
+  <div class="stat"><span class="muted">API Status</span><b id="ccApiStatus">—</b></div>
+  <div class="stat"><span class="muted">Database</span><b id="ccDbStatus">—</b></div>
+  <div class="stat"><span class="muted">Platform Users</span><b id="ccUsers">—</b></div>
+  <div class="stat"><span class="muted">VIP Admins</span><b id="ccAdmins">—</b></div>
+  <div class="stat"><span class="muted">Pending Transactions</span><b id="ccPendingTx">—</b></div>
+  <div class="stat"><span class="muted">Pending Registrations</span><b id="ccPendingReg">—</b></div>
+ </div>
+ <p class="muted" id="ccRuntime" style="margin-top:12px">Runtime information loads when this page opens.</p>
+ <h3 style="margin-top:22px">Administrator Activity Logs</h3>
+ <p class="muted">Recent actions recorded by the admin API. This page is read-only.</p>
+ <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody id="mainControlCenterAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</section>
 <div id="depositProofModal" class="hidden" role="dialog" aria-modal="true" aria-label="Deposit payment proof" style="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.82);padding:20px;display:flex;align-items:center;justify-content:center"><div style="width:min(100%,900px);max-height:92vh;overflow:auto;background:#101722;border:1px solid #d8b46a;border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><strong id="depositProofMessage">Loading payment proof…</strong><button type="button" class="danger" onclick="closeDepositProof()">Close</button></div><img id="depositProofImage" alt="User uploaded deposit payment proof" style="display:block;width:100%;max-height:78vh;object-fit:contain;background:#080b10;border-radius:10px"></div></div>
 <div id="globalMsg" class="notice hidden"></div>
 </div></div>
@@ -298,16 +315,37 @@ function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classLi
 function hideAdminViews(){
  document.querySelectorAll('.admin-content > .panel').forEach(panel=>panel.classList.add('hidden'));
 }
+async function loadMainControlCenter(){
+ if(session?.role!=='main')return;
+ try{
+  const [overview,audit]=await Promise.all([
+   request('/api/main-admin/control-center/overview'),
+   request('/api/main-admin/control-center/audit-logs?limit=50')
+  ]);
+  $('ccApiStatus').textContent=overview.api?.status||'—';
+  $('ccDbStatus').textContent=overview.database?.status||'—';
+  $('ccUsers').textContent=Number(overview.counts?.users||0).toLocaleString();
+  $('ccAdmins').textContent=Number(overview.counts?.vipAdmins||0).toLocaleString();
+  $('ccPendingTx').textContent=Number(overview.counts?.pendingTransactions||0).toLocaleString();
+  $('ccPendingReg').textContent=Number(overview.counts?.pendingRegistrations||0).toLocaleString();
+  $('ccRuntime').textContent='Last checked: '+new Date(overview.checkedAt).toLocaleString()+' · Uptime: '+Math.floor(Number(overview.api?.uptimeSeconds||0)/3600)+'h · Node '+(overview.api?.nodeVersion||'—')+' · Memory: '+(Number(overview.memory?.rssBytes||0)/1048576).toFixed(1)+' MB';
+  const rows=Array.isArray(audit.logs)?audit.logs:[];
+  $('mainControlCenterAuditRows').innerHTML=rows.map(row=>'<tr><td>'+esc(row.createdAt?fmtDate(row.createdAt):'—')+'</td><td>'+esc(row.admin)+'</td><td>'+esc(row.action)+'</td><td>'+esc(row.details)+'</td></tr>').join('')||'<tr><td colspan="4">No administrator activity has been recorded.</td></tr>';
+  $('mainControlCenterMessage').classList.add('hidden');
+ }catch(error){notice('mainControlCenterMessage',error.message||'Unable to load control center','bad');$('mainControlCenterAuditRows').innerHTML='<tr><td colspan="4">Unable to load activity logs.</td></tr>'}
+}
 function showTab(tab){
  document.body.classList.toggle('customer-service-focus',tab==='chat');
  if(tab==='chat'&&window.resetSweetVipChatHeight)window.resetSweetVipChatHeight();
- ['dashboard','admins','users','registration-requests','activations','transactions','chat','media','hot-media','deposit','notifications'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});
+ ['dashboard','admins','users','registration-requests','activations','transactions','chat','media','hot-media','deposit','notifications','control-center'].forEach(x=>{const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle('active',x===tab)});
  hideAdminViews();
  $('vipChatBack').classList.add('hidden');
  if(tab==='dashboard'){
   $('dashboardStatsPanel').classList.remove('hidden');
   if(session?.role==='main'){$('brandingPanel').classList.remove('hidden');loadMainDashboardSummary();}
   else loadVipDashboardSummary();
+ }else if(tab==='control-center'){
+  if(session?.role==='main'){$('mainControlCenter').classList.remove('hidden');loadMainControlCenter();}
  }else if(tab==='media'||tab==='hot-media'){
   $('vipMedia').classList.remove('hidden');
   if(tab==='hot-media'){
