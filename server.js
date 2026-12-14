@@ -3590,6 +3590,56 @@ async function translateVipChatMessage(req, res, isMain) {
 app.post('/api/main-admin/vip-channel/translate', auth, (req, res) => translateVipChatMessage(req, res, true));
 app.post('/api/vip-channel-admin/translate', vipChannelAdminAuth, (req, res) => translateVipChatMessage(req, res, false));
 
+
+/* Main Admin Control Center — read-only operational overview and audit feed. */
+function mainAdminOnly(req, res, next) {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  return next();
+}
+app.get('/api/main-admin/control-center/overview', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const [userCount, vipAdminCount, pendingTransactions, pendingRegistrations] = await Promise.all([
+      User.countDocuments(vipChannelUserFilterForMain()),
+      VipChannelAdmin.countDocuments({}),
+      Transaction.countDocuments({ type: { $in: ['deposit', 'withdrawal', 'withdraw'] }, status: 'pending' }),
+      SweetRegistrationRequest.countDocuments({ status: 'pending' })
+    ]);
+    const mem = process.memoryUsage();
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      checkedAt: new Date().toISOString(),
+      api: { status: 'online', uptimeSeconds: Math.floor(process.uptime()), nodeVersion: process.version },
+      database: { status: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', readyState: mongoose.connection.readyState },
+      counts: { users: userCount, vipAdmins: vipAdminCount, pendingTransactions, pendingRegistrations },
+      memory: { rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, heapTotalBytes: mem.heapTotal }
+    });
+  } catch (error) {
+    console.error('Main Admin control center overview:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load system overview' });
+  }
+});
+app.get('/api/main-admin/control-center/audit-logs', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const rows = await Audit.find({}).sort({ createdAt: -1 }).limit(limit).lean();
+    const ids = [...new Set(rows.map(row => String(row.adminId || '')).filter(Boolean))];
+    const accounts = ids.length ? await AdminAccount.find({ _id: { $in: ids } }).select('username').lean() : [];
+    const vipAccounts = ids.length ? await VipChannelAdmin.find({ _id: { $in: ids } }).select('username').lean() : [];
+    const names = new Map([...accounts, ...vipAccounts].map(row => [String(row._id), row.username]));
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, logs: rows.map(row => ({
+      id: String(row._id), admin: names.get(String(row.adminId || '')) || 'Main Admin',
+      action: String(row.action || 'ADMIN_ACTION'), details: String(row.details || ''),
+      createdAt: row.createdAt || null, targetUserId: row.targetUserId ? String(row.targetUserId) : '',
+      targetTransactionId: row.targetTransactionId ? String(row.targetTransactionId) : ''
+    })) });
+  } catch (error) {
+    console.error('Main Admin control center audit logs:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load admin activity logs' });
+  }
+});
+
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
 const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
 
