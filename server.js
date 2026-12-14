@@ -3254,38 +3254,94 @@ app.post('/api/vip-channel-admin/chats/:userId/reply', vipChannelAdminAuth, (req
 async function vipChannelDashboardSummary(req, res, isMain) {
   try {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+    const range = String(req.query.range || '30d').toLowerCase();
+    const now = new Date();
+    const startOfUtcDay = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    let startDate;
+    let endDate = new Date(startOfUtcDay(now).getTime() + 86400000);
+    if (range === '7d') startDate = new Date(endDate.getTime() - 7 * 86400000);
+    else if (range === '30d') startDate = new Date(endDate.getTime() - 30 * 86400000);
+    else if (range === 'month') startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    else if (range === 'custom') {
+      const from = String(req.query.from || '');
+      const to = String(req.query.to || '');
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(to))
+        return res.status(400).json({ success: false, message: 'Choose a valid custom date range.' });
+      startDate = new Date(from + 'T00:00:00.000Z');
+      const lastDay = new Date(to + 'T00:00:00.000Z');
+      if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(lastDay.getTime()) || lastDay < startDate)
+        return res.status(400).json({ success: false, message: 'The end date must be on or after the start date.' });
+      endDate = new Date(lastDay.getTime() + 86400000);
+      if (endDate.getTime() - startDate.getTime() > 366 * 86400000)
+        return res.status(400).json({ success: false, message: 'Custom date range cannot exceed 366 days.' });
+    } else {
+      return res.status(400).json({ success: false, message: 'Unsupported dashboard date range.' });
+    }
+
     const users = await vipChannelListUsers(isMain, req);
     const ids = users.map(user => user._id);
-    if (!ids.length) {
-      res.set('Cache-Control', 'no-store');
-      return res.json({ success: true, totalIncomeUSDT: 0, totalDepositUSDT: 0, totalWithdrawalUSDT: 0 });
-    }
-    const [transactions, activations] = await Promise.all([
-      Transaction.find({ userId: { $in: ids } }).select('userId type status amount amountUSDT convertedAmountUSDT currency').lean(),
-      VipChannelActivation.find({ userId: { $in: ids } }).select('userId status profitUSDT').lean()
-    ]);
-    const approved = transactions.filter(tx => String(tx.status || '').trim().toLowerCase() === 'approved');
+    const transactions = ids.length ? await Transaction.find({
+      userId: { $in: ids },
+      type: { $in: ['deposit', 'withdrawal', 'withdraw'] },
+      status: /^approved$/i,
+      createdAt: { $gte: startDate, $lt: endDate }
+    }).select('userId type status amount amountUSDT convertedAmountUSDT currency debitedAmount createdAt').lean() : [];
+
     const amountUSDT = tx => {
-      const raw = tx.amountUSDT ?? tx.convertedAmountUSDT ?? (String(tx.currency || 'USDT').toUpperCase() === 'USDT' ? tx.amount : 0);
+      const raw = tx.amountUSDT ?? tx.convertedAmountUSDT ??
+        (['withdrawal', 'withdraw'].includes(String(tx.type || '').toLowerCase()) && Number(tx.debitedAmount) > 0
+          ? tx.debitedAmount
+          : (String(tx.currency || 'USDT').toUpperCase() === 'USDT' ? tx.amount : 0));
       const value = Number(raw || 0);
       return Number.isFinite(value) && value > 0 ? value : 0;
     };
-    const sum = rows => Number(rows.reduce((total, row) => total + amountUSDT(row), 0).toFixed(2));
-    const totalDepositUSDT = sum(approved.filter(tx => String(tx.type || '').toLowerCase() === 'deposit'));
-    const totalWithdrawalUSDT = sum(approved.filter(tx => ['withdrawal', 'withdraw'].includes(String(tx.type || '').toLowerCase())));
-    const completed = activations.filter(item => ['completed', 'complete', 'finished', 'success'].includes(String(item.status || '').trim().toLowerCase()));
-    const totalIncomeUSDT = Number(completed.reduce((total, item) => {
-      const value = Number(item.profitUSDT || 0);
-      return total + (Number.isFinite(value) && value > 0 ? value : 0);
-    }, 0).toFixed(2));
+    let totalDepositUSDT = 0;
+    let totalWithdrawalUSDT = 0;
+    const daily = new Map();
+    for (let cursor = new Date(startDate); cursor < endDate; cursor = new Date(cursor.getTime() + 86400000)) {
+      daily.set(cursor.toISOString().slice(0, 10), { day: cursor.toISOString().slice(0, 10), depositUSDT: 0, withdrawalUSDT: 0, netUSDT: 0 });
+    }
+    for (const tx of transactions) {
+      const type = String(tx.type || '').toLowerCase();
+      const amount = amountUSDT(tx);
+      if (!amount) continue;
+      const day = new Date(tx.createdAt || 0).toISOString().slice(0, 10);
+      const point = daily.get(day);
+      if (type === 'deposit') {
+        totalDepositUSDT += amount;
+        if (point) point.depositUSDT += amount;
+      } else {
+        totalWithdrawalUSDT += amount;
+        if (point) point.withdrawalUSDT += amount;
+      }
+    }
+    const net = Number((totalDepositUSDT - totalWithdrawalUSDT).toFixed(2));
+    const dailyTransactions = [...daily.values()].map(point => ({
+      day: point.day,
+      depositUSDT: Number(point.depositUSDT.toFixed(2)),
+      withdrawalUSDT: Number(point.withdrawalUSDT.toFixed(2)),
+      netUSDT: Number((point.depositUSDT - point.withdrawalUSDT).toFixed(2))
+    }));
     res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, totalIncomeUSDT, totalDepositUSDT, totalWithdrawalUSDT, approvedTransactionCount: approved.length, completedActivationCount: completed.length });
+    return res.json({
+      success: true,
+      range,
+      from: startDate.toISOString().slice(0, 10),
+      to: new Date(endDate.getTime() - 86400000).toISOString().slice(0, 10),
+      totalDepositUSDT: Number(totalDepositUSDT.toFixed(2)),
+      totalWithdrawalUSDT: Number(totalWithdrawalUSDT.toFixed(2)),
+      netDifferenceUSDT: net,
+      netProfitUSDT: Math.max(0, net),
+      netLossUSDT: Math.max(0, -net),
+      approvedDepositCount: transactions.filter(tx => String(tx.type || '').toLowerCase() === 'deposit').length,
+      approvedWithdrawalCount: transactions.filter(tx => ['withdrawal', 'withdraw'].includes(String(tx.type || '').toLowerCase())).length,
+      dailyTransactions
+    });
   } catch (error) {
     console.error('VIP Channel dashboard summary:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load VIP Channel dashboard totals' });
   }
 }
-
 async function vipChannelTransactionNotifications(req, res, isMain, markRead = false) {
   try {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
