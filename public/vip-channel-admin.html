@@ -89,6 +89,28 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 #vipChatResizeHandle:before{content:"";display:block;width:64px;height:6px;border-radius:8px;background:#d5ad57;box-shadow:0 0 0 2px #d5ad5733}
 #vipChatResizeHandle.is-dragging:before{background:#ffe09a;transform:scaleX(1.18)}
 @media(max-width:700px){#vipChatBody.vip-chat-body{max-height:68vh}#vipChatResizeHandle.vip-chat-resize-handle{height:30px;min-height:30px}}
+
+/* Sweet financial dashboard charts — shared by Main and Second Admin. */
+.sweet-finance-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:16px 0 12px}
+.sweet-finance-controls label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:11px}
+.sweet-finance-controls select,.sweet-finance-controls input{min-height:38px;min-width:145px;padding:8px 10px;border:1px solid #39465b;border-radius:9px;background:#0b1018;color:var(--text)}
+.sweet-finance-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.sweet-finance-chart{min-width:0;padding:15px;border:1px solid var(--line);border-radius:12px;background:#0c121c}
+.sweet-finance-chart h3{font-size:14px;color:var(--gold);margin:0 0 5px}
+.sweet-finance-chart-body{min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:9px;overflow:hidden}
+.sweet-finance-bars{display:flex;align-items:end;gap:5px;height:150px;min-width:0;padding:8px 2px 0;border-bottom:1px solid #39465b}
+.sweet-finance-bar-group{flex:1;min-width:0;height:100%;display:flex;align-items:end;justify-content:center;gap:2px;position:relative}
+.sweet-finance-bar{width:42%;min-width:3px;border-radius:4px 4px 0 0;min-height:1px}
+.sweet-finance-bar.deposit{background:#39a879}.sweet-finance-bar.withdrawal{background:#d18a48}
+.sweet-finance-bar.net-positive{background:#39a879}.sweet-finance-bar.net-negative{background:#cf5964}
+.sweet-finance-axis{display:flex;justify-content:space-between;gap:4px;color:var(--muted);font-size:9px;overflow:hidden}
+.sweet-finance-axis span{flex:1;text-align:center;white-space:nowrap;overflow:hidden}
+.sweet-finance-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.sweet-finance-legend span{display:inline-flex;align-items:center;gap:5px}.sweet-finance-dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+.sweet-finance-empty{color:var(--muted);font-size:12px;text-align:center;padding:28px 8px}
+.sweet-finance-footnote{margin:10px 2px 0;line-height:1.5}
+@media(max-width:760px){.sweet-finance-chart-grid{grid-template-columns:1fr}.sweet-finance-chart{padding:12px}.sweet-finance-bars{height:125px}.sweet-finance-chart-body{min-height:165px}}
+
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=5"></head>
 <body class="sweet-premium-admin">
@@ -110,7 +132,18 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </section>
 <section id="appPanel" class="hidden">
 <div class="admin-shell"><aside class="admin-sidebar"><div class="sidebar-brand"><span class="sidebar-mark">S</span><span>Sweet<small>PLATFORM CONTROL CENTER</small></span></div><nav class="sidebar-nav" id="mainTabs"><button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button><button data-tab="admins" onclick="showTab('admins')">VIP Admins</button><button data-tab="users" onclick="showTab('users')">VIP Users</button><button data-tab="registration-requests" onclick="showTab('registration-requests')">Registration Requests</button><button data-tab="activations" onclick="showTab('activations')">Activation Records</button><button data-tab="transactions" onclick="showTab('transactions')">Transactions <span id="mainTransactionBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="chat" onclick="showTab('chat')">Customer Service <span id="mainChatBadge" class="chat-notification-badge hidden">0</span></button><button data-tab="media" onclick="showTab('media')">Content &amp; Media</button><button data-tab="hot-media" onclick="showTab('hot-media')">Hot Page Photos</button><button data-tab="deposit" onclick="showTab('deposit')">Deposit Addresses</button><button data-tab="notifications" onclick="showTab('notifications')">System Notifications &amp; USD Bonuses</button></nav><nav class="sidebar-nav hidden" id="vipTabs"><button type="button" onclick="loadVipDashboardSummary()">Dashboard</button><a href="#vipInvitePanel" onclick="showVipRegistrationPanel('vipInvitePanel')">Invite Code &amp; Support</a><a href="#vipUsers" onclick="showVipRegistrationPanel('vipUsers')">My Users</a><button type="button" onclick="loadVipRegistrationRequests()">Registration Requests</button><a href="#vipActivations" onclick="showVipRegistrationPanel('vipActivations')">Activation Records</a><a href="#vipTransactions" onclick="openVipTransactions()">Transactions <span id="vipTransactionBadge" class="chat-notification-badge hidden">0</span></a><button type="button" onclick="openVipChatPanel()">Customer Service <span id="vipChatBadge" class="chat-notification-badge hidden">0</span></button><button type="button" onclick="openSweetNoticePanel()">System Notifications &amp; USD Bonuses</button></nav><div class="sidebar-footer">Secure Admin Workspace</div></aside><div class="admin-content">
-<div class="panel dashboard-stats-panel"><div class="dashboard-heading"><div><h2>Dashboard Overview</h2><p class="muted">Sweet VIP Channel administration</p></div><span class="dashboard-role" id="dashboardRole">ADMIN</span></div><div class="statgrid" id="stats"></div></div>
+<div class="panel dashboard-stats-panel"><div class="dashboard-heading"><div><h2>Dashboard Overview</h2><p class="muted">Sweet VIP Channel administration</p></div><span class="dashboard-role" id="dashboardRole">ADMIN</span></div><div class="statgrid" id="stats"></div>
+<div class="sweet-finance-controls" aria-label="Financial dashboard date filter">
+ <label>Period <select id="sweetFinanceRange" onchange="handleSweetFinanceRangeChange()"><option value="7d">Last 7 Days</option><option value="30d" selected>Last 30 Days</option><option value="month">This Month</option><option value="custom">Custom Range</option></select></label>
+ <label id="sweetFinanceFromWrap" class="hidden">From <input id="sweetFinanceFrom" type="date"></label>
+ <label id="sweetFinanceToWrap" class="hidden">To <input id="sweetFinanceTo" type="date"></label>
+ <button type="button" id="sweetFinanceApply" class="primary hidden" onclick="loadCurrentSweetFinanceSummary()">Apply</button>
+</div>
+<div class="sweet-finance-chart-grid">
+ <section class="sweet-finance-chart"><h3>Accepted Deposits vs Withdrawals</h3><p class="muted">Approved transactions only · USDT</p><div id="sweetFinanceVolumeChart" class="sweet-finance-chart-body"><p class="muted">Loading financial data…</p></div></section>
+ <section class="sweet-finance-chart"><h3>Net Profit &amp; Loss Trend</h3><p class="muted">Accepted deposits minus approved withdrawals · USDT</p><div id="sweetFinanceNetChart" class="sweet-finance-chart-body"><p class="muted">Loading financial data…</p></div></section>
+</div>
+<p class="muted sweet-finance-footnote">Financial figures are calculated only from approved deposits and approved withdrawals. Positive difference is shown as net profit; negative difference is shown as net loss. This is a cash-flow difference, not a full accounting profit calculation.</p></div>
 <section id="brandingPanel" class="panel hidden"><h2>Platform Name &amp; Logo</h2><p class="muted">Change the name and logo displayed on the Sweet login, registration and platform pages.</p><div class="grid"><div class="field"><label>Platform name (2–40 characters)</label><input id="platformBrandName" maxlength="40" value="Sweet"></div><div class="field"><label>Logo image (PNG/JPG/WEBP/GIF, max 2 MB)</label><input id="platformBrandFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div></div><div id="platformBrandPreview" style="margin-top:14px;width:min(100%,280px);height:100px;border-radius:12px;background:#5b0018;display:flex;align-items:center;justify-content:center;color:#fff8ef;font:bold 38px Georgia,serif;overflow:hidden">Sweet</div><div class="actions"><button class="primary" type="button" onclick="saveBranding()">Save Platform Branding</button><button type="button" onclick="loadBranding()">Reload</button></div><div id="platformBrandMsg" class="notice hidden"></div></section>
 
 <section id="mainAdmins" class="panel hidden">
@@ -294,28 +327,56 @@ function showTab(tab){
  }
  if(tab!=='chat')stopVipChatPolling()
 }
+function sweetFinanceMoney(value){return Number(value||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+function handleSweetFinanceRangeChange(){
+ const custom=$('sweetFinanceRange')?.value==='custom';
+ $('sweetFinanceFromWrap')?.classList.toggle('hidden',!custom);
+ $('sweetFinanceToWrap')?.classList.toggle('hidden',!custom);
+ $('sweetFinanceApply')?.classList.toggle('hidden',!custom);
+ if(!custom)loadCurrentSweetFinanceSummary();
+}
+function renderSweetFinanceCharts(data){
+ const rows=Array.isArray(data.dailyTransactions)?data.dailyTransactions:[];
+ const volume=$('sweetFinanceVolumeChart'),net=$('sweetFinanceNetChart');
+ if(!volume||!net)return;
+ if(!rows.length){volume.innerHTML='<div class="sweet-finance-empty">No approved deposits or withdrawals in this period.</div>';net.innerHTML='<div class="sweet-finance-empty">No financial activity in this period.</div>';return}
+ const maxVolume=Math.max(1,...rows.flatMap(x=>[Number(x.depositUSDT||0),Number(x.withdrawalUSDT||0)]));
+ const maxAbsNet=Math.max(1,...rows.map(x=>Math.abs(Number(x.netUSDT||0))));
+ const labels=rows.map((x,i)=>{const d=String(x.day||'').slice(5);return '<span title="'+esc(x.day||'')+'">'+(rows.length>14&&i%Math.ceil(rows.length/7)!==0?'':esc(d))+'</span>'}).join('');
+ const volumeBars=rows.map(x=>'<div class="sweet-finance-bar-group" title="'+esc(x.day)+' · Deposit '+sweetFinanceMoney(x.depositUSDT)+' · Withdrawal '+sweetFinanceMoney(x.withdrawalUSDT)+'"><div class="sweet-finance-bar deposit" style="height:'+Math.max(0,Number(x.depositUSDT||0)/maxVolume*100)+'%"></div><div class="sweet-finance-bar withdrawal" style="height:'+Math.max(0,Number(x.withdrawalUSDT||0)/maxVolume*100)+'%"></div></div>').join('');
+ const netBars=rows.map(x=>{const v=Number(x.netUSDT||0),kind=v>=0?'net-positive':'net-negative';return '<div class="sweet-finance-bar-group" title="'+esc(x.day)+' · '+(v>=0?'Net profit ':'Net loss ')+sweetFinanceMoney(Math.abs(v))+' USDT"><div class="sweet-finance-bar '+kind+'" style="height:'+Math.max(0,Math.abs(v)/maxAbsNet*100)+'%"></div></div>'}).join('');
+ volume.innerHTML='<div class="sweet-finance-bars">'+volumeBars+'</div><div class="sweet-finance-axis">'+labels+'</div><div class="sweet-finance-legend"><span><i class="sweet-finance-dot" style="background:#39a879"></i>Accepted deposits</span><span><i class="sweet-finance-dot" style="background:#d18a48"></i>Approved withdrawals</span></div>';
+ net.innerHTML='<div class="sweet-finance-bars">'+netBars+'</div><div class="sweet-finance-axis">'+labels+'</div><div class="sweet-finance-legend"><span><i class="sweet-finance-dot" style="background:#39a879"></i>Net profit</span><span><i class="sweet-finance-dot" style="background:#cf5964"></i>Net loss</span></div>';
+}
 function renderVipDashboardStats(d, counts={}) {
-  const money = value => Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  $('stats').innerHTML =
-    '<div class="stat">Total Income<small>Completed activation profits</small><b>'+money(d.totalIncomeUSDT)+' USDT</b></div>'+
-    '<div class="stat">Total Deposit<small>Approved deposits only</small><b>'+money(d.totalDepositUSDT)+' USDT</b></div>'+
-    '<div class="stat">Total Withdrawal<small>Approved withdrawals only</small><b>'+money(d.totalWithdrawalUSDT)+' USDT</b></div>'+
-    (counts.admins!==undefined?'<div class="stat">VIP Admins<b>'+counts.admins+'</b></div>':'')+
-    (counts.users!==undefined?'<div class="stat">'+(session?.role==='main'?'VIP Users':'Assigned Users')+'<b>'+counts.users+'</b></div>':'')+
-    (counts.activations!==undefined?'<div class="stat">Activation Records<b>'+counts.activations+'</b></div>':'');
+ const money=sweetFinanceMoney;
+ const profit=Number(d.netProfitUSDT||0),loss=Number(d.netLossUSDT||0);
+ $('stats').innerHTML=
+  '<div class="stat">Accepted Deposits<small>Approved deposits only</small><b>'+money(d.totalDepositUSDT)+' USDT</b></div>'+
+  '<div class="stat">Approved Withdrawals<small>Approved withdrawals only</small><b>'+money(d.totalWithdrawalUSDT)+' USDT</b></div>'+
+  '<div class="stat">Net Profit<small>Deposits minus withdrawals · positive only</small><b style="color:#55c995">'+money(profit)+' USDT</b></div>'+
+  '<div class="stat">Net Loss<small>Withdrawals exceed deposits · negative difference only</small><b style="color:#e47780">'+money(loss)+' USDT</b></div>'+
+  (counts.admins!==undefined?'<div class="stat">VIP Admins<b>'+counts.admins+'</b></div>':'')+
+  (counts.users!==undefined?'<div class="stat">'+(session?.role==='main'?'VIP Users':'Assigned Users')+'<b>'+counts.users+'</b></div>':'')+
+  (counts.activations!==undefined?'<div class="stat">Activation Records<b>'+counts.activations+'</b></div>':'');
+ renderSweetFinanceCharts(d);
 }
-async function loadMainDashboardSummary() {
-  try {
-    const d=await request('/api/main-admin/vip-channel/dashboard-summary');
-    renderVipDashboardStats(d,window._dashboardCounts||{});
-  } catch(e) { notice('globalMsg',e.message,'bad'); }
+async function loadCurrentSweetFinanceSummary(){
+ try{
+  const range=$('sweetFinanceRange')?.value||'30d';
+  let query='?range='+encodeURIComponent(range);
+  if(range==='custom'){
+   const from=$('sweetFinanceFrom')?.value||'',to=$('sweetFinanceTo')?.value||'';
+   if(!from||!to){notice('globalMsg','Choose both start and end dates.','bad');return}
+   query+='&from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to);
+  }
+  const path=session?.role==='main'?'/api/main-admin/vip-channel/dashboard-summary':'/api/vip-channel-admin/dashboard-summary';
+  const d=await request(path+query);
+  renderVipDashboardStats(d,window._dashboardCounts||{});
+ }catch(e){notice('globalMsg',e.message,'bad')}
 }
-async function loadVipDashboardSummary() {
-  try {
-    const d=await request(session?.role==='main'?'/api/main-admin/vip-channel/dashboard-summary':'/api/vip-channel-admin/dashboard-summary');
-    renderVipDashboardStats(d,window._dashboardCounts||{});
-  } catch(e) { notice('globalMsg',e.message,'bad'); }
-}
+async function loadMainDashboardSummary(){return loadCurrentSweetFinanceSummary()}
+async function loadVipDashboardSummary(){return loadCurrentSweetFinanceSummary()}
 
 
 async function loadRegistrationRequests(){
