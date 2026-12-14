@@ -3603,6 +3603,79 @@ function mainAdminOnly(req, res, next) {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
   return next();
 }
+
+app.get('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const row = await PlatformSetting.findOne({ key: 'vip_channel_control' }).lean();
+    const value = row && row.value && typeof row.value === 'object' ? row.value : {};
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, settings: {
+      maintenanceEnabled: value.maintenanceEnabled === true,
+      registrationEnabled: value.registrationEnabled !== false,
+      loginEnabled: value.loginEnabled !== false,
+      updatedAt: row?.updatedAt || null
+    }});
+  } catch (error) {
+    console.error('Main Admin VIP Channel controls read:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load Sweet platform controls' });
+  }
+});
+app.put('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const allowed = ['maintenanceEnabled', 'registrationEnabled', 'loginEnabled'];
+    const changes = {};
+    for (const key of allowed) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) {
+        if (typeof body[key] !== 'boolean') return res.status(400).json({ success: false, message: key + ' must be true or false' });
+        changes[key] = body[key];
+      }
+    }
+    if (!Object.keys(changes).length) return res.status(400).json({ success: false, message: 'No supported settings supplied' });
+    const currentRow = await PlatformSetting.findOne({ key: 'vip_channel_control' }).lean();
+    const current = currentRow?.value && typeof currentRow.value === 'object' ? currentRow.value : {};
+    const settings = {
+      maintenanceEnabled: current.maintenanceEnabled === true,
+      registrationEnabled: current.registrationEnabled !== false,
+      loginEnabled: current.loginEnabled !== false,
+      ...changes
+    };
+    const updatedAt = new Date();
+    await PlatformSetting.findOneAndUpdate(
+      { key: 'vip_channel_control' },
+      { $set: { value: settings, updatedAt } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = (forwarded || String(req.ip || 'unknown')).replace(/^::ffff:/, '').slice(0, 64);
+    await mongoose.connection.collection('vip_channel_control_audit').insertOne({
+      actor: String(req.auth?.username || 'main-admin').slice(0, 100),
+      changes, ip, createdAt: updatedAt
+    });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, settings: { ...settings, updatedAt }, message: 'Sweet VIP Channel controls saved' });
+  } catch (error) {
+    console.error('Main Admin VIP Channel controls update:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to save Sweet platform controls' });
+  }
+});
+app.get('/api/main-admin/control-center/vip-channel-controls/audit', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const records = await mongoose.connection.collection('vip_channel_control_audit')
+      .find({}).sort({ createdAt: -1 }).limit(limit).toArray();
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, records: records.map(row => ({
+      actor: String(row.actor || 'Main Admin'),
+      changes: row.changes || {},
+      ip: String(row.ip || 'unknown'),
+      createdAt: row.createdAt || null
+    })) });
+  } catch (error) {
+    console.error('Main Admin VIP Channel control audit:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load control change history' });
+  }
+});
 app.get('/api/main-admin/control-center/overview', auth, mainAdminOnly, async (req, res) => {
   try {
     const [userCount, vipAdminCount, pendingTransactions, pendingRegistrations] = await Promise.all([
