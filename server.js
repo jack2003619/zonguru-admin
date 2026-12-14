@@ -16,6 +16,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_JWT_SECRET';
 const MONGO_URL = process.env.MONGO_URL;
 const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'admin').trim();
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '');
+let mainAdminSecurity = { isEnabled: async () => false, verify: async () => false, recordLogin: async () => {} };
 
 if (!MONGO_URL) {
   console.error('ERROR: MONGO_URL is not set.');
@@ -1509,12 +1510,18 @@ app.post('/api/admin/login', async (req, res) => {
     const password = String(req.body.password || '');
 
     if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+      if (await mainAdminSecurity.isEnabled()) {
+        const otp = String(req.body?.otp || '').trim();
+        if (!otp) return res.status(200).json({ success: false, twoFactorRequired: true, message: 'Enter your 6-digit authenticator code' });
+        if (!await mainAdminSecurity.verify(otp)) return res.status(401).json({ success: false, message: 'Invalid authenticator code' });
+      }
       const admin = {
         id: '000000000000000000000000',
         username: ADMIN_USERNAME,
         role: 'admin',
         adminType: 'superadmin'
       };
+      await mainAdminSecurity.recordLogin(req, ADMIN_USERNAME);
       return res.json({ success: true, token: tokenFor(admin), admin });
     }
 
@@ -3639,6 +3646,8 @@ app.get('/api/main-admin/control-center/audit-logs', auth, mainAdminOnly, async 
     return res.status(500).json({ success: false, message: 'Unable to load admin activity logs' });
   }
 });
+
+mainAdminSecurity = require('./main-admin-security')(app, { mongoose, auth, isSuperAdmin, JWT_SECRET, audit });
 
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
 const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
