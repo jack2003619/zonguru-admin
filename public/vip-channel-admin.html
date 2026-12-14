@@ -233,6 +233,20 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
  <h3 style="margin-top:22px">Administrator Activity Logs</h3>
  <p class="muted">Recent actions recorded by the admin API. This page is read-only.</p>
  <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody id="mainControlCenterAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+ <div class="panel" style="margin-top:18px">
+  <h3>Two-Factor Authentication</h3>
+  <p class="muted">Add an authenticator app code to protect the Main Admin login. Setup is optional until you enable it.</p>
+  <div id="cc2faStatus" class="notice">Checking 2FA status…</div>
+  <div class="actions"><button id="cc2faSetupButton" type="button" class="primary" onclick="setupMainAdmin2FA()">Set up 2FA</button><button id="cc2faDisableButton" type="button" class="danger hidden" onclick="disableMainAdmin2FA()">Disable 2FA</button></div>
+  <div id="cc2faSetup" class="hidden" style="margin-top:14px">
+   <p><b>Authenticator secret</b></p><code id="cc2faSecret" style="display:block;word-break:break-all;padding:12px;background:#080d14;border-radius:8px"></code>
+   <p class="muted" style="margin-top:8px">Add this key manually in Google Authenticator, Microsoft Authenticator or another TOTP app.</p>
+   <div class="field"><label for="cc2faCode">Enter the current 6-digit code</label><input id="cc2faCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>
+   <div class="actions"><button type="button" class="primary" onclick="enableMainAdmin2FA()">Verify and enable</button></div>
+  </div>
+  <h3 style="margin-top:22px">Main Admin Login History</h3>
+  <div class="tablewrap"><table><thead><tr><th>Date</th><th>Admin</th><th>IP Address</th><th>Device / Browser</th></tr></thead><tbody id="mainAdminLoginHistoryRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+ </div>
 </section>
 <div id="depositProofModal" class="hidden" role="dialog" aria-modal="true" aria-label="Deposit payment proof" style="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.82);padding:20px;display:flex;align-items:center;justify-content:center"><div style="width:min(100%,900px);max-height:92vh;overflow:auto;background:#101722;border:1px solid #d8b46a;border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><strong id="depositProofMessage">Loading payment proof…</strong><button type="button" class="danger" onclick="closeDepositProof()">Close</button></div><img id="depositProofImage" alt="User uploaded deposit payment proof" style="display:block;width:100%;max-height:78vh;object-fit:contain;background:#080b10;border-radius:10px"></div></div>
 <div id="globalMsg" class="notice hidden"></div>
@@ -294,7 +308,13 @@ async function login(){
   }catch(networkError){
    throw new Error('API server သို့ ချိတ်ဆက်မရပါ။ Internet / API service ကို စစ်ပါ။ ('+(networkError?.message||'Network error')+')');
   }
-  const data=await response.json().catch(()=>null);
+  let data=await response.json().catch(()=>null);
+  if(data?.twoFactorRequired&&isMain){
+   const otp=window.prompt('Enter the 6-digit code from your authenticator app:');
+   if(!otp)throw new Error('Two-factor authentication code is required.');
+   response=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},cache:'no-store',body:JSON.stringify({username,password,otp:String(otp).trim()})});
+   data=await response.json().catch(()=>null);
+  }
   if(!response.ok||!data?.success){
    const reason=data?.message||response.statusText||'Unknown server response';
    throw new Error(mode+' login မအောင်မြင်ပါ (HTTP '+response.status+'): '+reason);
@@ -315,12 +335,42 @@ function showApp(){$('loginPanel').classList.add('hidden');$('appPanel').classLi
 function hideAdminViews(){
  document.querySelectorAll('.admin-content > .panel').forEach(panel=>panel.classList.add('hidden'));
 }
+async function setupMainAdmin2FA(){
+ if(session?.role!=='main')return;
+ try{
+  const result=await request('/api/main-admin/control-center/security/2fa/setup',{method:'POST',body:JSON.stringify({})});
+  $('cc2faSecret').textContent=result.secret||'';
+  $('cc2faSetup').classList.remove('hidden');
+  notice('mainControlCenterMessage','Add the secret to your authenticator app, then enter the current 6-digit code.','ok');
+ }catch(error){notice('mainControlCenterMessage',error.message||'Unable to start 2FA setup','bad')}
+}
+async function enableMainAdmin2FA(){
+ const code=String($('cc2faCode')?.value||'').trim();
+ if(!/^\\d{6}$/.test(code))return notice('mainControlCenterMessage','Enter a valid 6-digit authenticator code.','bad');
+ try{
+  await request('/api/main-admin/control-center/security/2fa/enable',{method:'POST',body:JSON.stringify({code})});
+  $('cc2faCode').value='';$('cc2faSetup').classList.add('hidden');
+  notice('mainControlCenterMessage','Two-factor authentication enabled. Your next Main Admin login will require a code.','ok');
+  await loadMainControlCenter();
+ }catch(error){notice('mainControlCenterMessage',error.message||'Unable to enable 2FA','bad')}
+}
+async function disableMainAdmin2FA(){
+ const code=window.prompt('Enter your current 6-digit authenticator code to disable 2FA:');
+ if(code===null)return;
+ try{
+  await request('/api/main-admin/control-center/security/2fa/disable',{method:'POST',body:JSON.stringify({code:String(code).trim()})});
+  notice('mainControlCenterMessage','Two-factor authentication disabled.','ok');
+  await loadMainControlCenter();
+ }catch(error){notice('mainControlCenterMessage',error.message||'Unable to disable 2FA','bad')}
+}
 async function loadMainControlCenter(){
  if(session?.role!=='main')return;
  try{
-  const [overview,audit]=await Promise.all([
+  const [overview,audit,security,loginHistory]=await Promise.all([
    request('/api/main-admin/control-center/overview'),
-   request('/api/main-admin/control-center/audit-logs?limit=50')
+   request('/api/main-admin/control-center/audit-logs?limit=50'),
+   request('/api/main-admin/control-center/security/2fa'),
+   request('/api/main-admin/control-center/login-history?limit=50')
   ]);
   $('ccApiStatus').textContent=overview.api?.status||'—';
   $('ccDbStatus').textContent=overview.database?.status||'—';
@@ -331,6 +381,12 @@ async function loadMainControlCenter(){
   $('ccRuntime').textContent='Last checked: '+new Date(overview.checkedAt).toLocaleString()+' · Uptime: '+Math.floor(Number(overview.api?.uptimeSeconds||0)/3600)+'h · Node '+(overview.api?.nodeVersion||'—')+' · Memory: '+(Number(overview.memory?.rssBytes||0)/1048576).toFixed(1)+' MB';
   const rows=Array.isArray(audit.logs)?audit.logs:[];
   $('mainControlCenterAuditRows').innerHTML=rows.map(row=>'<tr><td>'+esc(row.createdAt?fmtDate(row.createdAt):'—')+'</td><td>'+esc(row.admin)+'</td><td>'+esc(row.action)+'</td><td>'+esc(row.details)+'</td></tr>').join('')||'<tr><td colspan="4">No administrator activity has been recorded.</td></tr>';
+  $('cc2faStatus').textContent=security.enabled?'Enabled — Main Admin login requires an authenticator code.':(security.setupPending?'Setup pending — complete setup or start again.':'Not enabled');
+  $('cc2faStatus').className='notice '+(security.enabled?'ok':'');
+  $('cc2faSetupButton').classList.toggle('hidden',Boolean(security.enabled));
+  $('cc2faDisableButton').classList.toggle('hidden',!security.enabled);
+  const loginRows=Array.isArray(loginHistory.logins)?loginHistory.logins:[];
+  $('mainAdminLoginHistoryRows').innerHTML=loginRows.map(row=>'<tr><td>'+esc(row.createdAt?fmtDate(row.createdAt):'—')+'</td><td>'+esc(row.username||'Main Admin')+'</td><td>'+esc(row.ip||'Not recorded')+'</td><td>'+esc(row.userAgent||'Not recorded')+'</td></tr>').join('')||'<tr><td colspan="4">No login history yet.</td></tr>';
   $('mainControlCenterMessage').classList.add('hidden');
  }catch(error){notice('mainControlCenterMessage',error.message||'Unable to load control center','bad');$('mainControlCenterAuditRows').innerHTML='<tr><td colspan="4">Unable to load activity logs.</td></tr>'}
 }
@@ -1362,6 +1418,31 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
   "MAIN ADMIN": "主管理员",
   "VIP ADMIN": "VIP 管理员"
 });
+ Object.assign(translations,{
+  "Two-Factor Authentication":"双重身份验证",
+  "Add an authenticator app code to protect the Main Admin login. Setup is optional until you enable it.":"添加身份验证器应用验证码以保护主管理员登录。启用前可选择不使用。",
+  "Checking 2FA status…":"正在检查双重身份验证状态…",
+  "Set up 2FA":"设置双重身份验证",
+  "Disable 2FA":"关闭双重身份验证",
+  "Authenticator secret":"身份验证器密钥",
+  "Add this key manually in Google Authenticator, Microsoft Authenticator or another TOTP app.":"请将此密钥手动添加到 Google Authenticator、Microsoft Authenticator 或其他 TOTP 应用。",
+  "Enter the current 6-digit code":"输入当前的 6 位验证码",
+  "Verify and enable":"验证并启用",
+  "Main Admin Login History":"主管理员登录记录",
+  "Date":"日期",
+  "IP Address":"IP 地址",
+  "Device / Browser":"设备 / 浏览器",
+  "Enabled — Main Admin login requires an authenticator code.":"已启用 — 主管理员登录需要身份验证器验证码。",
+  "Setup pending — complete setup or start again.":"设置待完成 — 请完成设置或重新开始。",
+  "Not enabled":"未启用",
+  "No login history yet.":"暂无登录记录。",
+  "Enter the 6-digit code from your authenticator app:":"请输入身份验证器应用中的 6 位验证码：",
+  "Two-factor authentication code is required.":"需要双重身份验证验证码。",
+  "Add the secret to your authenticator app, then enter the current 6-digit code.":"将密钥添加到身份验证器应用，然后输入当前的 6 位验证码。",
+  "Enter a valid 6-digit authenticator code.":"请输入有效的 6 位身份验证器验证码。",
+  "Two-factor authentication enabled. Your next Main Admin login will require a code.":"双重身份验证已启用。下次主管理员登录时需要输入验证码。",
+  "Two-factor authentication disabled.":"双重身份验证已关闭。"
+ });
  const original = Object.entries(translations);
  let current='en';
  function translateString(value, map){
