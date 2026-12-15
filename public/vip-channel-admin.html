@@ -285,15 +285,20 @@ $('platformBrandFile')?.addEventListener('change',async()=>{const file=$('platfo
 
 async function request(path,opts={}){opts.headers={...(opts.headers||{}),'Content-Type':'application/json'};if(session?.token)opts.headers.Authorization='Bearer '+session.token;const r=await fetch(API+path,opts);const d=await r.json().catch(()=>({success:false,message:'Server returned invalid JSON'}));if(!r.ok||d.success===false)throw new Error(d.message||'Request failed ('+r.status+')');return d}
 function notice(id,msg,kind=''){
- const settingsModal=document.getElementById('sweetVipUserSettingsModal');
- if(id==='globalMsg'&&settingsModal){
-  let toast=settingsModal.querySelector('#sweetVipSettingsToast');
-  if(!toast){toast=document.createElement('div');toast.id='sweetVipSettingsToast';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');toast.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100030;width:min(360px,calc(100vw - 40px));box-sizing:border-box;padding:16px 20px;border-radius:13px;border:1px solid '+(kind==='bad'?'#d85b65':'#4caa7b')+';background:'+(kind==='bad'?'#321b22':'#142b23')+';color:#fff;text-align:center;font-size:15px;font-weight:600;line-height:1.45;box-shadow:0 12px 40px #0009;pointer-events:none;opacity:0;transition:opacity .18s ease';settingsModal.appendChild(toast)}
-  toast.textContent=msg;toast.style.borderColor=kind==='bad'?'#d85b65':'#4caa7b';toast.style.background=kind==='bad'?'#321b22':'#142b23';toast.style.opacity='1';
-  clearTimeout(window._sweetSettingsToastTimer);window._sweetSettingsToastTimer=setTimeout(()=>{if(toast.isConnected)toast.style.opacity='0'},2400);
-  return;
+ let toast=document.getElementById('sweetGlobalCenterNotice');
+ if(!toast){
+  toast=document.createElement('div');toast.id='sweetGlobalCenterNotice';
+  toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');
+  toast.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.98);z-index:200000;width:min(360px,calc(100vw - 40px));box-sizing:border-box;padding:16px 20px;border-radius:13px;border:1px solid #4caa7b;background:#142b23;color:#fff;text-align:center;font-size:15px;font-weight:600;line-height:1.45;box-shadow:0 12px 40px #0009;pointer-events:none;opacity:0;transition:opacity .18s ease,transform .18s ease';
+  document.body.appendChild(toast);
  }
- const e=$(id);if(!e)return;e.textContent=msg;e.className='notice'+(kind?' '+kind:'');e.classList.remove('hidden')
+ const failed=kind==='bad';
+ toast.textContent=(failed?'✕  ':'✓  ')+String(msg??'');
+ toast.style.borderColor=failed?'#d85b65':'#4caa7b';
+ toast.style.background=failed?'#321b22':'#142b23';
+ toast.style.opacity='1';toast.style.transform='translate(-50%,-50%) scale(1)';
+ clearTimeout(window._sweetGlobalNoticeTimer);
+ window._sweetGlobalNoticeTimer=setTimeout(()=>{toast.style.opacity='0';toast.style.transform='translate(-50%,-50%) scale(.98)'},3000);
 }
 function hide(id){$(id).classList.add('hidden')}
 
