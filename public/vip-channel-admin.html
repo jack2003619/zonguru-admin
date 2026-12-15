@@ -924,7 +924,7 @@ function closeVipChatPanel(){stopVipChatPolling();document.body.classList.remove
 function stopVipChatPolling(){if(vipChatPollTimer){clearInterval(vipChatPollTimer);vipChatPollTimer=null}}
 function startVipChatPolling(){
   stopVipChatPolling();
-  vipChatPollTimer=setInterval(()=>{if(!$('mainChat').classList.contains('hidden')&&selectedVipChatUser)loadVipChatConversation()},3000);
+  vipChatPollTimer=setInterval(()=>{if(!$('mainChat').classList.contains('hidden')&&selectedVipChatUser)loadVipChatConversation()},1000);
 }
 async function loadVipChatUsers(){
   initVipChatTranslationSelector();
