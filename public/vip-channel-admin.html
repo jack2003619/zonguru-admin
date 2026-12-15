@@ -244,6 +244,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
     <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlMaintenance" type="checkbox" style="width:18px;height:18px"> <span><b>Maintenance Mode</b><small class="muted" style="display:block">Temporarily blocks Sweet VIP Channel login and registration.</small></span></label>
     <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlRegistration" type="checkbox" checked style="width:18px;height:18px"> <span><b>Allow New Registrations</b><small class="muted" style="display:block">Controls new Sweet VIP Channel registrations only.</small></span></label>
     <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlLogin" type="checkbox" checked style="width:18px;height:18px"> <span><b>Allow User Login</b><small class="muted" style="display:block">Controls login for existing Sweet VIP Channel users only.</small></span></label>
+    <label class="field" style="display:flex;align-items:center;gap:10px"><input id="vipControlAutoReply" type="checkbox" checked style="width:18px;height:18px"> <span><b>Customer Service Auto Reply</b><small class="muted" style="display:block">Controls automatic replies to messages typed by users. Quick Support menu replies always stay enabled.</small></span></label>
    </div>
    <div class="actions" style="margin-top:14px"><button type="button" class="primary" id="vipControlSave" onclick="saveVipChannelControls()">Save Platform Controls</button><button type="button" onclick="loadVipChannelControls()">Refresh</button></div>
    <p class="muted" id="vipControlUpdatedAt"></p>
@@ -391,6 +392,7 @@ async function loadVipChannelControls(){
   $('vipControlMaintenance').checked=Boolean(v.maintenanceEnabled);
   $('vipControlRegistration').checked=v.registrationEnabled!==false;
   $('vipControlLogin').checked=v.loginEnabled!==false;
+  $('vipControlAutoReply').checked=v.autoReplyEnabled!==false;
   $('vipControlUpdatedAt').textContent=v.updatedAt?'Last updated: '+fmtDate(v.updatedAt):'Default settings are active.';
   const rows=Array.isArray(audit.records)?audit.records:[];
   $('vipControlAuditRows').innerHTML=rows.map(row=>{
@@ -410,7 +412,8 @@ async function saveVipChannelControls(){
   const body={
    maintenanceEnabled:$('vipControlMaintenance').checked,
    registrationEnabled:$('vipControlRegistration').checked,
-   loginEnabled:$('vipControlLogin').checked
+   loginEnabled:$('vipControlLogin').checked,
+   autoReplyEnabled:$('vipControlAutoReply').checked
   };
   await request('/api/main-admin/control-center/vip-channel-controls',{method:'PUT',body:JSON.stringify(body)});
   notice('vipControlStatus','Sweet VIP Channel controls saved successfully.','ok');
