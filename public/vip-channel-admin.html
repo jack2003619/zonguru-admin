@@ -112,7 +112,8 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 @media(max-width:760px){.sweet-finance-chart-grid{grid-template-columns:1fr}.sweet-finance-chart{padding:12px}.sweet-finance-bars{height:125px}.sweet-finance-chart-body{min-height:165px}}
 
 </style>
-<link rel="stylesheet" href="./sweet-admin-premium.css?v=5"></head>
+<link rel="stylesheet" href="./sweet-admin-premium.css?v=5"><style id="sweet-vip-chat-bot-style">.vip-chat-body .msg.bot{align-self:flex-start;margin-right:auto;background:#17352f;color:#e5fff5;border:1px solid #347a67;border-bottom-left-radius:5px}.vip-chat-body .msg.bot .sender-label{color:#a7e6d2}</style>
+</head>
 <body class="sweet-premium-admin">
 <header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><div id="sweetLanguagePicker" class="sweet-language-picker"><button type="button" id="sweetLanguageToggle" class="ghost" aria-label="Choose language" title="Choose language" aria-haspopup="true" aria-expanded="false" onclick="toggleSweetAdminLanguage()">🌐</button><div id="sweetLanguageMenu" class="sweet-language-menu hidden" role="menu" aria-label="Choose language"><button type="button" role="menuitem" onclick="setSweetAdminLanguage('en')">English</button><button type="button" role="menuitem" onclick="setSweetAdminLanguage('zh')">中文</button></div></div><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
 <main>
@@ -1037,10 +1038,10 @@ async function loadVipChatConversation(forceBottom=false){
     if(d.user&&selectedVipChatUser){selectedVipChatUser={...selectedVipChatUser,...d.user};selectedVipChatUser.online=!!selectedVipChatUser.lastSeenAt&&(Date.now()-new Date(selectedVipChatUser.lastSeenAt).getTime()<=75000);renderVipChatHead();}
     vipChatCurrentMessages=rows;
     $('vipChatBody').innerHTML=rows.map(m=>{
-      const sender=m.sender==='admin'?'admin':'user';
+      const sender=m.sender==='admin'?'admin':m.sender==='bot'?'bot':'user';
       const stamp=m.createdAt?new Date(m.createdAt).toLocaleString():'';
       const messageId=String(m._id||m.id||'');
-      return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div>'+(sender==='admin'?'<div class="vip-chat-seen '+(m.read?'is-seen':'')+'">'+(m.read?'<span>✓✓</span> Seen':'<span>✓</span> Sent')+'</div>':'')+'</div>';
+      return '<div class="msg '+sender+'" data-message-id="'+esc(messageId)+'"><span class="sender-label">'+(sender==='admin'?'Admin reply':sender==='bot'?'Sweet Support Assistant':(selectedVipChatUser.isGuest?'Guest message':'User reply'))+'</span>'+(m.image?'<img src="'+esc(m.image)+'" alt="Customer image">':'')+esc(m.text||'')+(m.text?'<div class="vip-chat-translation" data-message-id="'+esc(messageId)+'"><strong>'+vipChatTranslationLabel()+'</strong><span class="vip-chat-translation-text">Translating…</span></div>':'')+'<div class="small">'+esc(stamp)+'</div>'+(sender==='admin'?'<div class="vip-chat-seen '+(m.read?'is-seen':'')+'">'+(m.read?'<span>✓✓</span> Seen':'<span>✓</span> Sent')+'</div>':'')+'</div>';
     }).join('')||'<div class="vip-chat-empty">No messages yet. You can send the first reply.</div>';
     syncVipChatTranslationToggle();
     const body=$('vipChatBody');
