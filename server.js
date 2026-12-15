@@ -3613,6 +3613,7 @@ app.get('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
       maintenanceEnabled: value.maintenanceEnabled === true,
       registrationEnabled: value.registrationEnabled !== false,
       loginEnabled: value.loginEnabled !== false,
+      autoReplyEnabled: value.autoReplyEnabled !== false,
       updatedAt: row?.updatedAt || null
     }});
   } catch (error) {
@@ -3623,7 +3624,7 @@ app.get('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
 app.put('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOnly, async (req, res) => {
   try {
     const body = req.body || {};
-    const allowed = ['maintenanceEnabled', 'registrationEnabled', 'loginEnabled'];
+    const allowed = ['maintenanceEnabled', 'registrationEnabled', 'loginEnabled', 'autoReplyEnabled'];
     const changes = {};
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(body, key)) {
@@ -3638,6 +3639,7 @@ app.put('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
       maintenanceEnabled: current.maintenanceEnabled === true,
       registrationEnabled: current.registrationEnabled !== false,
       loginEnabled: current.loginEnabled !== false,
+      autoReplyEnabled: current.autoReplyEnabled !== false,
       ...changes
     };
     const updatedAt = new Date();
