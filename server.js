@@ -3195,6 +3195,7 @@ async function vipChannelChatReply(req, res, userId, isMain) {
       senderName: String((isMain ? req.admin : req.vipChannelAdmin).username || 'Customer Service'),
       text, image, read: false, createdAt: new Date()
     });
+    await User.collection.updateOne({_id:user._id},{$set:{customerServiceAutoReplyPaused:true,customerServiceAutoReplyPausedAt:new Date()}});
     await audit(isMain ? req.admin : req.vipChannelAdmin, 'VIP_CHANNEL_CHAT_REPLY', 'Replied to VIP Channel user ' + user.username, { targetUserId: user._id });
     return res.status(201).json({ success: true, message });
   } catch (error) {
