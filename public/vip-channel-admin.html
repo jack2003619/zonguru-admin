@@ -773,7 +773,7 @@ function openVipUserSettings(button,role){
     profitValue.textContent='Current total profit: '+Number(d.totalProfit||0).toFixed(2)+' USDT';
     profitInput.value='';
     notice('globalMsg','User profit updated: '+Number(d.totalProfit||0).toFixed(2)+' USDT','ok');
-    if(main)await loadMain();else await loadVip();
+    await refreshVipUserManagement();
    }catch(e){notice('globalMsg',e.message,'bad')}
    finally{addProfit.disabled=false;subtractProfit.disabled=false}
   };
@@ -781,7 +781,7 @@ function openVipUserSettings(button,role){
   subtractProfit.onclick=e=>{e.stopPropagation();adjustProfit(-1)};
   profitActions.append(addProfit,subtractProfit);profitCard.append(profitLabel,profitValue,profitInput,profitActions);grid.appendChild(profitCard);
  }
- panel.appendChild(grid);modal.appendChild(panel);modal.addEventListener('click',e=>{if(e.target===modal)closeVipUserSettings()});panel.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#settingsProfitAmount'))setTimeout(closeVipUserSettings,120)});
+ panel.appendChild(grid);modal.appendChild(panel);modal.addEventListener('click',e=>{if(e.target===modal)closeVipUserSettings()});
  document.body.appendChild(modal);window._sweetVipSettingsState={items,modal};
 }
 async function openVipUserChat(userId){
