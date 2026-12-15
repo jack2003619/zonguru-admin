@@ -3614,6 +3614,7 @@ app.get('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
       registrationEnabled: value.registrationEnabled !== false,
       loginEnabled: value.loginEnabled !== false,
       autoReplyEnabled: value.autoReplyEnabled !== false,
+      customerServicePhoto: value.customerServicePhoto || "",
       updatedAt: row?.updatedAt || null
     }});
   } catch (error) {
@@ -3624,12 +3625,18 @@ app.get('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
 app.put('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOnly, async (req, res) => {
   try {
     const body = req.body || {};
-    const allowed = ['maintenanceEnabled', 'registrationEnabled', 'loginEnabled', 'autoReplyEnabled'];
+    const allowed = ['maintenanceEnabled', 'registrationEnabled', 'loginEnabled', 'autoReplyEnabled', 'customerServicePhoto'];
     const changes = {};
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(body, key)) {
-        if (typeof body[key] !== 'boolean') return res.status(400).json({ success: false, message: key + ' must be true or false' });
-        changes[key] = body[key];
+        if (key === 'customerServicePhoto') {
+          const photo = String(body[key] || '');
+          if (photo && (!/^data:image\/(jpeg|png|webp);base64,/.test(photo) || photo.length > 1500000)) return res.status(400).json({ success: false, message: 'Profile photo must be a JPEG, PNG or WebP image under 1 MB' });
+          changes[key] = photo;
+        } else {
+          if (typeof body[key] !== 'boolean') return res.status(400).json({ success: false, message: key + ' must be true or false' });
+          changes[key] = body[key];
+        }
       }
     }
     if (!Object.keys(changes).length) return res.status(400).json({ success: false, message: 'No supported settings supplied' });
@@ -3640,6 +3647,7 @@ app.put('/api/main-admin/control-center/vip-channel-controls', auth, mainAdminOn
       registrationEnabled: current.registrationEnabled !== false,
       loginEnabled: current.loginEnabled !== false,
       autoReplyEnabled: current.autoReplyEnabled !== false,
+      customerServicePhoto: current.customerServicePhoto || "",
       ...changes
     };
     const updatedAt = new Date();
