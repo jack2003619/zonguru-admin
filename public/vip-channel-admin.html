@@ -231,9 +231,13 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
   <div class="stat"><span class="muted">Pending Registrations</span><b id="ccPendingReg">—</b></div>
  </div>
  <p class="muted" id="ccRuntime" style="margin-top:12px">Runtime information loads when this page opens.</p>
- <h3 style="margin-top:22px">Administrator Activity Logs</h3>
- <p class="muted">Recent actions recorded by the admin API. This page is read-only.</p>
- <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody id="mainControlCenterAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+ <button type="button" id="activityLogsToggle" aria-expanded="false" aria-controls="activityLogsContent" onclick="toggleActivityLogs()" style="margin-top:22px;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 2px;color:var(--text);font-size:15px;font-weight:750">
+  <span>Administrator Activity Logs</span><span id="activityLogsChevron" aria-hidden="true" style="font-size:23px;line-height:1;color:var(--gold);transition:transform .18s ease">⌄</span>
+ </button>
+ <div id="activityLogsContent" class="hidden">
+  <p class="muted">Recent actions recorded by the admin API. This page is read-only.</p>
+  <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody id="mainControlCenterAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+ </div>
  <div class="panel" style="margin-top:18px">
 
   <div class="panel" style="margin-top:18px">
@@ -441,6 +445,16 @@ async function saveVipChannelControls(){
  }catch(error){
   notice('vipControlStatus',error.message||'Unable to save platform controls','bad');
  }finally{button.disabled=false;}
+}
+function toggleActivityLogs(){
+ const content=$('activityLogsContent');
+ const toggle=$('activityLogsToggle');
+ const chevron=$('activityLogsChevron');
+ if(!content||!toggle)return;
+ const willOpen=content.classList.contains('hidden');
+ content.classList.toggle('hidden',!willOpen);
+ toggle.setAttribute('aria-expanded',willOpen?'true':'false');
+ if(chevron)chevron.style.transform=willOpen?'rotate(180deg)':'rotate(0deg)';
 }
 async function loadMainControlCenter(){
  if(session?.role!=='main')return;
