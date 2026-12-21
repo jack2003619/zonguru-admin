@@ -253,8 +253,12 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
    </div>
    <div class="actions" style="margin-top:14px"><button type="button" class="primary" id="vipControlSave" onclick="saveVipChannelControls()">Save Platform Controls</button><button type="button" onclick="loadVipChannelControls()">Refresh</button></div>
    <p class="muted" id="vipControlUpdatedAt"></p>
-   <h3 style="margin-top:20px">Platform Control Change History</h3>
-   <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Changes</th><th>IP Address</th></tr></thead><tbody id="vipControlAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+   <button type="button" id="platformControlHistoryToggle" aria-expanded="false" aria-controls="platformControlHistoryContent" onclick="toggleHistorySection('platformControlHistoryContent','platformControlHistoryToggle','platformControlHistoryChevron')" style="margin-top:20px;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 2px;color:var(--text);font-size:15px;font-weight:750">
+    <span>Platform Control Change History</span><span id="platformControlHistoryChevron" aria-hidden="true" style="font-size:23px;line-height:1;color:var(--gold);transition:transform .18s ease">⌄</span>
+   </button>
+   <div id="platformControlHistoryContent" class="hidden">
+    <div class="tablewrap"><table><thead><tr><th>Time</th><th>Admin</th><th>Changes</th><th>IP Address</th></tr></thead><tbody id="vipControlAuditRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+   </div>
   </div>
   <h3>Two-Factor Authentication</h3>
   <p class="muted">Add an authenticator app code to protect the Main Admin login. Setup is optional until you enable it.</p>
@@ -266,8 +270,12 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
    <div class="field"><label for="cc2faCode">Enter the current 6-digit code</label><input id="cc2faCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>
    <div class="actions"><button type="button" class="primary" onclick="enableMainAdmin2FA()">Verify and enable</button></div>
   </div>
-  <h3 style="margin-top:22px">Main Admin Login History</h3>
-  <div class="tablewrap"><table><thead><tr><th>Date</th><th>Admin</th><th>IP Address</th><th>Device / Browser</th></tr></thead><tbody id="mainAdminLoginHistoryRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+  <button type="button" id="mainAdminLoginHistoryToggle" aria-expanded="false" aria-controls="mainAdminLoginHistoryContent" onclick="toggleHistorySection('mainAdminLoginHistoryContent','mainAdminLoginHistoryToggle','mainAdminLoginHistoryChevron')" style="margin-top:22px;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 2px;color:var(--text);font-size:15px;font-weight:750">
+   <span>Main Admin Login History</span><span id="mainAdminLoginHistoryChevron" aria-hidden="true" style="font-size:23px;line-height:1;color:var(--gold);transition:transform .18s ease">⌄</span>
+  </button>
+  <div id="mainAdminLoginHistoryContent" class="hidden">
+   <div class="tablewrap"><table><thead><tr><th>Date</th><th>Admin</th><th>IP Address</th><th>Device / Browser</th></tr></thead><tbody id="mainAdminLoginHistoryRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+  </div>
  </div>
 </section>
 <div id="depositProofModal" class="hidden" role="dialog" aria-modal="true" aria-label="Deposit payment proof" style="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.82);padding:20px;display:flex;align-items:center;justify-content:center"><div style="width:min(100%,900px);max-height:92vh;overflow:auto;background:#101722;border:1px solid #d8b46a;border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><strong id="depositProofMessage">Loading payment proof…</strong><button type="button" class="danger" onclick="closeDepositProof()">Close</button></div><img id="depositProofImage" alt="User uploaded deposit payment proof" style="display:block;width:100%;max-height:78vh;object-fit:contain;background:#080b10;border-radius:10px"></div></div>
@@ -445,6 +453,14 @@ async function saveVipChannelControls(){
  }catch(error){
   notice('vipControlStatus',error.message||'Unable to save platform controls','bad');
  }finally{button.disabled=false;}
+}
+function toggleHistorySection(contentId,toggleId,chevronId){
+ const content=$(contentId),toggle=$(toggleId),chevron=$(chevronId);
+ if(!content||!toggle)return;
+ const willOpen=content.classList.contains('hidden');
+ content.classList.toggle('hidden',!willOpen);
+ toggle.setAttribute('aria-expanded',willOpen?'true':'false');
+ if(chevron)chevron.style.transform=willOpen?'rotate(180deg)':'rotate(0deg)';
 }
 function toggleActivityLogs(){
  const content=$('activityLogsContent');
