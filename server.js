@@ -953,9 +953,18 @@ async function ensureVipChannelMediaMigrated() {
     const migrationKey = 'sweet_vip_channel_shared_media_migration_v4';
     const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
     if (marker?.value?.completed === true) return;
+    // Do not ask MongoDB to sort large Base64 image documents in memory.
+    // Fetch legacy records without server-side sort, then order lightweight references in Node.
     const legacyItems = await VipChannelMedia.find({
       $or: [{ ownerVipAdminId: null }, { ownerVipAdminId: '' }, { ownerVipAdminId: { $exists: false } }]
-    }).sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
+    }).lean();
+    legacyItems.sort((a, b) => {
+      const typeOrder = String(a.type || '').localeCompare(String(b.type || ''));
+      if (typeOrder) return typeOrder;
+      const order = Number(a.sortOrder || 0) - Number(b.sortOrder || 0);
+      if (order) return order;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
     const bridge = String(process.env.BACKEND_BRIDGE_SECRET || '');
     if (legacyItems.length && !bridge) throw new Error('Backend bridge secret is not configured');
     let migrated = 0, skipped = 0;
