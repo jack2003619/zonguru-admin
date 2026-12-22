@@ -950,7 +950,7 @@ let vipChannelMediaMigrationPromise = null;
 async function ensureVipChannelMediaMigrated() {
   if (vipChannelMediaMigrationPromise) return vipChannelMediaMigrationPromise;
   vipChannelMediaMigrationPromise = (async () => {
-    const migrationKey = 'sweet_vip_channel_shared_media_migration_v3';
+    const migrationKey = 'sweet_vip_channel_shared_media_migration_v4';
     const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
     if (marker?.value?.completed === true) return;
     const legacyItems = await VipChannelMedia.find({
@@ -975,6 +975,8 @@ async function ensureVipChannelMediaMigrated() {
         image,
         videoUrl: type === 'video' ? String(item.videoUrl || '') : '',
         sortOrder: Number.isInteger(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
+        hotProfileSlot: type === 'hot' ? Number(item.hotProfileSlot || item.sortOrder || 0) : 0,
+        hotPhotoOrder: type === 'hot' ? Number(item.hotPhotoOrder || 0) : 0,
         active: item.active !== false
       };
       const response = await fetch(BACKEND_URL + '/api/internal/vip-channel/media', {
