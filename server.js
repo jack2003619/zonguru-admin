@@ -976,7 +976,7 @@ async function ensureVipChannelMediaMigrated() {
 
         const type = String(item.type || '');
         const image = String(item.image || '');
-        if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type) || !/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/i.test(image)) {
+        if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type) || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(image)) {
           skipped++;
           continue;
         }
