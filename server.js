@@ -999,11 +999,15 @@ async function ensureVipChannelMediaMigrated() {
           headers: { 'Content-Type': 'application/json', 'x-deposit-settings-key': bridge },
           body: JSON.stringify(payload)
         });
-        const responseText = await response.text();
-        let data;
-        try { data = JSON.parse(responseText); }
-        catch { throw new Error('Sweet backend returned a non-JSON response during media migration (HTTP ' + response.status + ')'); }
-        if (!response.ok || data.success !== true) throw new Error(data.message || 'Legacy VIP media migration failed');
+        if (!response.ok) {
+          const responseText = await response.text();
+          let data = {};
+          try { data = JSON.parse(responseText); } catch {}
+          throw new Error(data.message || 'Legacy VIP media migration failed (HTTP ' + response.status + ')');
+        }
+        // The backend's success response includes the Base64 image. We only
+        // need the HTTP success status here; discard that response body.
+        if (response.body) await response.body.cancel().catch(() => {});
         migrated++;
       }
     } finally {
@@ -1030,7 +1034,7 @@ app.get('/api/main-admin/vip-channel/media', auth, async (req, res) => {
     console.error('Legacy Sweet VIP media migration:', error.message);
     return res.status(502).json({ success: false, message: 'Unable to synchronize existing Sweet VIP Channel content' });
   }
-  return proxyBackend(req, res, '/api/internal/vip-channel/media');
+  return proxyBackendStream(req, res, '/api/internal/vip-channel/media');
 });
 app.post('/api/main-admin/vip-channel/media', auth, async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
@@ -1764,7 +1768,7 @@ app.get('/api/admin/vip-channel',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
   try{await ensureVipChannelMediaMigrated();}
   catch(error){console.error('Legacy Sweet VIP media migration:',error.message);return res.status(502).json({success:false,message:'Unable to synchronize existing Sweet VIP Channel content'});}
-  return proxyBackend(req,res,'/api/internal/vip-channel/media');
+  return proxyBackendStream(req,res,'/api/internal/vip-channel/media');
 });
 app.post('/api/admin/vip-channel/items',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
@@ -1885,6 +1889,45 @@ async function proxyBackend(req,res,targetPath){
     let data;try{data=JSON.parse(text)}catch{data={success:false,message:'Backend returned non-JSON response'}}
     return res.status(r.status).json(data);
   }catch(e){console.error('Backend proxy:',e.message);return res.status(502).json({success:false,message:'Main backend unavailable'});}
+}
+/* Stream large media responses through the Admin API instead of buffering the
+   complete Base64 gallery in both a response string and a parsed JS object. */
+async function proxyBackendStream(req,res,targetPath){
+  let reader=null;
+  try{
+    const headers={'Content-Type':'application/json'};
+    if(req.headers.authorization)headers.Authorization=req.headers.authorization;
+    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
+    if(bridge)headers['x-deposit-settings-key']=bridge;
+    const upstream=await fetch(BACKEND_URL+targetPath,{method:'GET',headers});
+    res.status(upstream.status);
+    const contentType=upstream.headers.get('content-type');
+    const cacheControl=upstream.headers.get('cache-control');
+    if(contentType)res.set('Content-Type',contentType);
+    if(cacheControl)res.set('Cache-Control',cacheControl);
+    if(!upstream.body)return res.end();
+    reader=upstream.body.getReader();
+    const cancelReader=()=>{if(reader)reader.cancel().catch(()=>{});};
+    res.on('close',cancelReader);
+    try{
+      while(true){
+        const chunk=await reader.read();
+        if(chunk.done)break;
+        if(!res.write(Buffer.from(chunk.value))){
+          await new Promise(resolve=>res.once('drain',resolve));
+        }
+      }
+      res.end();
+    }finally{
+      res.off('close',cancelReader);
+      try{reader.releaseLock();}catch{}
+      reader=null;
+    }
+  }catch(error){
+    console.error('Backend streaming proxy:',error.message);
+    if(!res.headersSent)return res.status(502).json({success:false,message:'Main backend unavailable'});
+    res.destroy(error);
+  }
 }
 async function proxySweetAdminBackend(req,res,targetPath,actor,adminType){
  try{
@@ -3785,14 +3828,8 @@ mongoose.connect(MONGO_URL)
     } catch (idMigrationError) {
       console.error('Sweet VIP Channel public user ID migration failed:', idMigrationError.message);
     }
-    // Reconcile legacy Sweet Main Admin media automatically after the shared
-    // backend URL and bridge secret are available; the migration is idempotent.
-    try {
-      await ensureVipChannelMediaMigrated();
-      console.log('Sweet VIP Channel shared-media migration check completed');
-    } catch (migrationError) {
-      console.error('Sweet VIP Channel shared-media migration check failed:', migrationError.message);
-    }
+    // Legacy media migration is deferred until the Main Admin opens the media
+    // manager. This avoids loading large image payloads during every API restart.
   })
   .catch(error => {
     console.error('MongoDB connection failed:', error.message);
