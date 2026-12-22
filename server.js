@@ -953,55 +953,69 @@ async function ensureVipChannelMediaMigrated() {
     const migrationKey = 'sweet_vip_channel_shared_media_migration_v4';
     const marker = await PlatformSetting.findOne({ key: migrationKey }).lean();
     if (marker?.value?.completed === true) return;
-    // Do not ask MongoDB to sort large Base64 image documents in memory.
-    // Fetch legacy records without server-side sort, then order lightweight references in Node.
-    const legacyItems = await VipChannelMedia.find({
+
+    // Read only document IDs through a cursor. Never load every Base64 image
+    // into the 512 MB Admin API process at once.
+    const legacyFilter = {
       $or: [{ ownerVipAdminId: null }, { ownerVipAdminId: '' }, { ownerVipAdminId: { $exists: false } }]
-    }).lean();
-    legacyItems.sort((a, b) => {
-      const typeOrder = String(a.type || '').localeCompare(String(b.type || ''));
-      if (typeOrder) return typeOrder;
-      const order = Number(a.sortOrder || 0) - Number(b.sortOrder || 0);
-      if (order) return order;
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-    });
+    };
     const bridge = String(process.env.BACKEND_BRIDGE_SECRET || '');
-    if (legacyItems.length && !bridge) throw new Error('Backend bridge secret is not configured');
+    const legacyCount = await VipChannelMedia.countDocuments(legacyFilter);
+    if (legacyCount && !bridge) throw new Error('Backend bridge secret is not configured');
+
     let migrated = 0, skipped = 0;
-    for (const item of legacyItems) {
-      const type = String(item.type || '');
-      const image = String(item.image || '');
-      if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type) || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(image)) {
-        skipped++;
-        continue;
+    const cursor = VipChannelMedia.find(legacyFilter).select('_id').lean().cursor({ batchSize: 50 });
+    try {
+      for await (const row of cursor) {
+        // Fetch one full media document at a time; previous images can be
+        // reclaimed before the next large Base64 image is loaded.
+        const item = await VipChannelMedia.findById(row._id)
+          .select('type title caption image videoUrl sortOrder hotProfileSlot hotPhotoOrder active')
+          .lean();
+        if (!item) continue;
+
+        const type = String(item.type || '');
+        const image = String(item.image || '');
+        if (!['banner', 'entry', 'gallery', 'hot', 'video'].includes(type) || !/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/i.test(image)) {
+          skipped++;
+          continue;
+        }
+
+        const fallbackTitle = type === 'video' ? 'VIP Channel video' : 'VIP Channel content';
+        const payload = {
+          legacyAdminMediaId: String(row._id),
+          type,
+          title: String(item.title || fallbackTitle).trim().slice(0, 120),
+          caption: String(item.caption || '').slice(0, 240),
+          image,
+          videoUrl: type === 'video' ? String(item.videoUrl || '') : '',
+          sortOrder: Number.isInteger(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
+          hotProfileSlot: type === 'hot' ? Number(item.hotProfileSlot || item.sortOrder || 0) : 0,
+          hotPhotoOrder: type === 'hot' ? Number(item.hotPhotoOrder || 0) : 0,
+          active: item.active !== false
+        };
+        const response = await fetch(BACKEND_URL + '/api/internal/vip-channel/media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-deposit-settings-key': bridge },
+          body: JSON.stringify(payload)
+        });
+        const responseText = await response.text();
+        let data;
+        try { data = JSON.parse(responseText); }
+        catch { throw new Error('Sweet backend returned a non-JSON response during media migration (HTTP ' + response.status + ')'); }
+        if (!response.ok || data.success !== true) throw new Error(data.message || 'Legacy VIP media migration failed');
+        migrated++;
       }
-      const fallbackTitle = type === 'video' ? 'VIP Channel video' : 'VIP Channel content';
-      const payload = {
-        legacyAdminMediaId: String(item._id),
-        type,
-        title: String(item.title || fallbackTitle).trim().slice(0, 120),
-        caption: String(item.caption || '').slice(0, 240),
-        image,
-        videoUrl: type === 'video' ? String(item.videoUrl || '') : '',
-        sortOrder: Number.isInteger(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
-        hotProfileSlot: type === 'hot' ? Number(item.hotProfileSlot || item.sortOrder || 0) : 0,
-        hotPhotoOrder: type === 'hot' ? Number(item.hotPhotoOrder || 0) : 0,
-        active: item.active !== false
-      };
-      const response = await fetch(BACKEND_URL + '/api/internal/vip-channel/media', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-deposit-settings-key': bridge },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.success !== true) throw new Error(data.message || 'Legacy VIP media migration failed');
-      migrated++;
+    } finally {
+      await cursor.close().catch(() => {});
     }
+
     await PlatformSetting.findOneAndUpdate(
       { key: migrationKey },
       { $set: { value: { completed: true, migrated, skipped, completedAt: new Date() }, updatedAt: new Date() } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+    console.log('Sweet shared-media migration completed:', { migrated, skipped });
   })();
   try { await vipChannelMediaMigrationPromise; }
   finally { vipChannelMediaMigrationPromise = null; }
