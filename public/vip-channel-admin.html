@@ -197,6 +197,8 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 <div class="actions"><button class="primary" onclick="saveVipMedia()">Add Content</button></div>
 <div id="vipMediaMsg" class="notice hidden"></div>
 <div id="vipMediaRows" class="grid" style="margin-top:14px"></div>
+<div id="mainHotPhotoArchive" style="margin-top:24px;padding-top:18px;border-top:1px solid var(--line);display:none"><h2 style="margin-bottom:6px">Saved Hot Page Photos</h2><p class="muted">Previously uploaded cover and inside photos, grouped by profile. These are previews of saved server images; no re-upload is needed.</p><div id="mainHotPhotoArchiveGrid" class="grid"></div></div>
+<div id="hotArchivePhotoViewer" class="hidden" style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:18px" onclick="closeHotArchivePhoto(event)"><button type="button" aria-label="Close" onclick="closeHotArchivePhoto(event)" style="position:absolute;top:18px;right:18px;border-radius:50%;width:44px;height:44px;font-size:24px">×</button><img id="hotArchivePhotoViewerImg" alt="Saved Hot Page photo" style="max-width:96vw;max-height:88vh;object-fit:contain;border-radius:10px"></div>
 </section>
 <section id="mainChat" class="panel hidden">
 <h2>Customer Service · Live Chat</h2>
@@ -1237,12 +1239,30 @@ async function reviewTransaction(id,decision){
  try{const base=session?.role==='main'?'/api/main-admin/vip-channel/transactions/':'/api/vip-channel-admin/transactions/';await request(base+id+'/'+decision,{method:'POST',body:JSON.stringify({reason:reason||''})});notice('globalMsg','Transaction '+decision+'d.','ok');await loadTransactions()}catch(e){notice('globalMsg',e.message,'bad')}
 }
 function renderVipMedia(items){
+ renderMainHotPhotoArchive(items);
  const types=[['banner','Banner'],['entry','Entry'],['gallery','Popular Picks'],['hot','Hot Tab'],['video','Video']];
  $('vipMediaRows').innerHTML=items.map(x=>{
   const id=esc(x.id||x._id),opts=types.map(t=>'<option value="'+t[0]+'" '+(x.type===t[0]?'selected':'')+'>'+t[1]+'</option>').join('');
   return '<article class="stat media-admin-card" data-media-id="'+id+'" style="min-width:0"><img src="'+esc(x.image||'')+'" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;background:#080e17"><div style="margin-top:9px"><span class="pill">'+esc(x.type)+'</span> <b>'+esc(x.title||'Untitled')+'</b><div class="muted">'+esc(x.caption||'')+'</div>'+(x.videoUrl?'<div><a href="'+esc(x.videoUrl)+'" target="_blank" rel="noopener">Open video URL</a></div>':'')+'<div class="muted">'+(x.ownerVipAdminUsername?'Owner: '+esc(x.ownerVipAdminUsername):'Global Sweet content')+' · '+(x.active===false?'Hidden from users':'Visible to users')+'</div><div class="actions"><button type="button" onclick="toggleVipMediaEditor(this)">Edit</button><button type="button" class="danger" onclick="deleteVipMedia(this)">Delete</button></div><div class="media-edit-panel hidden" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px"><div class="grid"><div class="field"><label>Content type</label><select class="media-edit-type">'+opts+'</select></div><div class="field"><label>Sort order</label><input class="media-edit-sort" type="number" min="0" max="9999" value="'+Number(x.sortOrder||0)+'"></div><div class="field"><label>Title</label><input class="media-edit-title" maxlength="120" value="'+esc(x.title||'')+'"></div><div class="field"><label>Caption</label><input class="media-edit-caption" maxlength="240" value="'+esc(x.caption||'')+'"></div><div class="field"><label>Video URL (HTTPS)</label><input class="media-edit-video" type="url" value="'+esc(x.videoUrl||'')+'" placeholder="https://..."></div><div class="field"><label>Replace cover image (optional)</label><input class="media-edit-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small class="muted">Leave empty to keep current image. Max 9 MB.</small></div><div class="field"><label><input class="media-edit-active" type="checkbox" '+(x.active===false?'':'checked')+'> Visible to all users</label></div></div><div class="actions"><button type="button" class="primary" onclick="saveVipMediaEdit(this)">Save Changes</button><button type="button" class="secondary" onclick="toggleVipMediaEditor(this)">Cancel</button></div></div></div></article>'
  }).join('')||'<p class="muted">No content has been added yet.</p>';
 }
+function renderMainHotPhotoArchive(items){
+ const wrap=$('mainHotPhotoArchive'),grid=$('mainHotPhotoArchiveGrid');
+ if(!wrap||!grid)return;
+ const isMain=session?.role==='main';
+ wrap.style.display=isMain?'block':'none';
+ if(!isMain)return;
+ const hot=(Array.isArray(items)?items:[]).filter(x=>x&&x.type==='hot'&&x.image);
+ const groups=new Map();
+ hot.forEach(x=>{const slot=Number(x.hotProfileSlot||x.sortOrder||0);if(!Number.isInteger(slot)||slot<1||slot>20)return;if(!groups.has(slot))groups.set(slot,[]);groups.get(slot).push(x)});
+ const slots=Array.from(groups.keys()).sort((a,b)=>a-b);
+ grid.innerHTML=slots.map(slot=>{
+  const photos=groups.get(slot).sort((a,b)=>Number(a.hotPhotoOrder||0)-Number(b.hotPhotoOrder||0));
+  return '<section class="stat" style="min-width:0;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><b>Profile '+slot+'</b><span class="pill">'+photos.length+' saved photo(s)</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px">'+photos.map((x,i)=>'<button type="button" onclick="openHotArchivePhoto(this)" data-photo-src="'+esc(x.image)+'" style="padding:0;border:1px solid var(--line);background:#080e17;border-radius:9px;overflow:hidden;text-align:left"><img src="'+esc(x.image)+'" alt="Profile '+slot+' photo '+(i+1)+'" loading="lazy" style="display:block;width:100%;height:145px;object-fit:cover" onerror="this.style.opacity=.25;this.alt=\'Saved image preview unavailable\'"><span style="display:block;padding:6px 8px;font-size:12px">'+(Number(x.hotPhotoOrder||0)===0?'Cover':'Inside photo '+Number(x.hotPhotoOrder||i+1))+'</span></button>').join('')+'</div></section>';
+ }).join('')||'<p class="muted">No saved Hot Page photos were returned by the server.</p>';
+}
+function openHotArchivePhoto(button){const src=button?.dataset?.photoSrc;if(!src)return;const viewer=$('hotArchivePhotoViewer'),img=$('hotArchivePhotoViewerImg');img.src=src;viewer.classList.remove('hidden');viewer.style.display='flex'}
+function closeHotArchivePhoto(event){if(event&&event.target&&event.target.id==='hotArchivePhotoViewerImg')return;const viewer=$('hotArchivePhotoViewer');if(viewer){viewer.style.display='none';viewer.classList.add('hidden')}const img=$('hotArchivePhotoViewerImg');if(img)img.removeAttribute('src')}
 function toggleVipMediaEditor(button){const card=button.closest('[data-media-id]');const editor=card?.querySelector('.media-edit-panel');if(editor)editor.classList.toggle('hidden')}
 async function saveVipMediaEdit(button){
  try{
