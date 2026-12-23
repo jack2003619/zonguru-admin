@@ -388,7 +388,10 @@ function normalizeTelegramSupportUrl(value) {
 }
 
 function makeVipChannelInviteCode() {
-  return 'VIP-' + crypto.randomBytes(6).toString('hex').toUpperCase();
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const digits = '0123456789';
+  return Array.from({ length: 3 }, () => letters[crypto.randomInt(letters.length)]).join('') +
+    Array.from({ length: 3 }, () => digits[crypto.randomInt(digits.length)]).join('');
 }
 
 async function audit(admin, action, details, extra = {}) {
