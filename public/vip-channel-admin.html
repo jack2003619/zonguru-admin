@@ -204,7 +204,7 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
   <button type="button" class="primary" id="sweetAutoReplyEditButton" onclick="openSweetAutoReplyModal()">Edit Auto Reply Messages</button>
   <span class="muted">Main Admin can edit all automatic replies sent by Sweet Support Assistant.</span>
 </div>
-<div class="actions"><button class="secondary" type="button" onclick="loadVipChatUsers()">Refresh Users</button><button id="vipChatBack" class="secondary hidden" type="button" onclick="closeVipChatPanel()">Back to VIP Channel</button></div>
+<div class="actions"><button class="secondary" type="button" onclick="loadVipChatUsers()">Refresh Users</button><button id="vipChatBack" class="secondary hidden" type="button" style="display:none" aria-hidden="true" tabindex="-1">Back to VIP Channel</button></div>
 <div id="vipChatNotice" class="notice hidden"></div>
 <div class="vip-chat-translation-toolbar">
   <label for="vipChatTranslationLanguage">Auto-translate messages to</label>
@@ -348,7 +348,7 @@ function toggleSweetNoticeUser(el){let id=String(el.dataset.sweetNoticeUser||'')
 function selectVisibleSweetNoticeUsers(on){document.querySelectorAll('#sweetNoticeRecipientsList [data-sweet-notice-user]').forEach(el=>{el.checked=on;let id=String(el.dataset.sweetNoticeUser||'');if(on)sweetNoticeSelectedIds.add(id);else sweetNoticeSelectedIds.delete(id)});$('sweetNoticeRecipientsCount').textContent=sweetNoticeSelectedIds.size+' selected'}
 async function loadSweetNoticeHistory(){let p=sweetNoticePrefix(),[n,b]=await Promise.all([request(p+'notifications'),request(p+'bonuses')]);let rows=(n.notifications||[]).filter(x=>x.type==='admin_message').map(x=>({type:'Text',title:x.title||'System Notification',message:x.text||'',amount:'—',expiry:'—',date:x.createdAt})).concat((b.bonuses||[]).map(x=>({type:'USD bonus',title:x.title||'Cash Bonus',message:x.message||'',amount:'$'+Number(x.amountUSD??x.amountUSDT??0).toFixed(2)+' USD',expiry:(x.status||'active')+' · '+(x.expiresAt?new Date(x.expiresAt).toLocaleString():'—'),date:x.createdAt}))).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));$('sweetNoticeHistoryRows').innerHTML=rows.slice(0,100).map(x=>'<tr><td>'+esc(x.type)+'</td><td><b>'+esc(x.title)+'</b><br>'+esc(x.message)+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.expiry)+'</td><td>'+esc(x.date?new Date(x.date).toLocaleString():'—')+'</td></tr>').join('')||'<tr><td colspan="5">No history yet.</td></tr>'}
 async function loadSweetNoticePanel(){if(session?.role==='vip'){hideAdminViews();$('notificationsPanel').classList.remove('hidden');}hide('sweetNoticeMsg');try{let d=await request(sweetNoticePrefix()+'users');sweetNoticeUsers=d.users||[];sweetNoticeSelectedIds.clear();renderSweetNoticeRecipients();toggleSweetNoticeRecipients();await loadSweetNoticeHistory();notice('sweetNoticeMsg','Loaded '+sweetNoticeUsers.length+' permitted users.','ok')}catch(e){notice('sweetNoticeMsg',e.message,'bad')}}
-function openSweetNoticePanel(){if(session?.role==='main'){showTab('notifications');return}hideAdminViews();$('notificationsPanel').classList.remove('hidden');loadSweetNoticePanel()}
+function openSweetNoticePanel(){if(session?.role==='main'){showTab('notifications');return}showVipRegistrationPanel('notificationsPanel');loadSweetNoticePanel()}
 async function sendSweetAdminNotice(){let btn=$('sweetNoticeSendButton'),kind=$('sweetNoticeType').value,target=$('sweetNoticeAudience').value,title=$('sweetNoticeTitle').value.trim(),message=$('sweetNoticeMessage').value.trim(),userIds=[...sweetNoticeSelectedIds];if(!title)return notice('sweetNoticeMsg','Enter a title.','bad');if(kind==='text'&&!message)return notice('sweetNoticeMsg','Enter a message.','bad');if(target==='selected'&&!userIds.length)return notice('sweetNoticeMsg','Select at least one user.','bad');let payload={title,message,target,userIds};if(kind==='bonus'){let amountUSD=Number($('sweetNoticeAmountUSD').value),expiry=$('sweetNoticeExpiry').value?new Date($('sweetNoticeExpiry').value):null;if(!Number.isFinite(amountUSD)||amountUSD<=0)return notice('sweetNoticeMsg','Enter a valid USD amount.','bad');if(!expiry||!Number.isFinite(expiry.getTime())||expiry<=new Date())return notice('sweetNoticeMsg','Choose a future expiry date/time.','bad');payload={...payload,amountUSD:Number(amountUSD.toFixed(2)),expiresAt:expiry.toISOString()}}btn.disabled=true;try{let d=await request(sweetNoticePrefix()+(kind==='bonus'?'bonuses':'notifications'),{method:'POST',body:JSON.stringify(payload)});notice('sweetNoticeMsg',(kind==='bonus'?'USD bonus':'System Notification')+' sent to '+Number(d.count||0)+' user(s).','ok');$('sweetNoticeMessage').value='';await loadSweetNoticeHistory()}catch(e){notice('sweetNoticeMsg',e.message,'bad')}finally{btn.disabled=false}}
 
 let adminLoginMode='vip';
@@ -612,8 +612,7 @@ async function loadCurrentSweetFinanceSummary(){
 }
 async function loadMainDashboardSummary(){return loadCurrentSweetFinanceSummary()}
 async function loadVipDashboardSummary(){
- hideAdminViews();
- $('dashboardStatsPanel').classList.remove('hidden');
+ showVipRegistrationPanel('dashboardStatsPanel');
  $('brandingPanel').classList.add('hidden');
  return loadCurrentSweetFinanceSummary();
 }
@@ -632,8 +631,10 @@ async function loadMainRegistrationRequests(){
  catch(e){notice('registrationRequestMsg',e.message,'bad')}
 }
 function showVipRegistrationPanel(id){
- hideAdminViews();
+ if(id!=='mainChat')stopVipChatPolling();
+ document.body.classList.remove('customer-service-focus');
  $('vipChatBack').classList.add('hidden');
+ hideAdminViews();
  $(id)?.classList.remove('hidden');
 }
 async function loadVipRegistrationRequests(){
@@ -969,13 +970,10 @@ function stopVipChatNotificationPolling(){
 function openVipChatPanel(){
   if(window.resetSweetVipChatHeight)window.resetSweetVipChatHeight();
   if(session?.role==='main'){showTab('chat');return}
-  document.body.classList.add('customer-service-focus');
-  hideAdminViews();
-  $('mainChat').classList.remove('hidden');
-  $('vipChatBack').classList.remove('hidden');
+  showVipRegistrationPanel('mainChat');
   loadVipChatUsers();
 }
-function closeVipChatPanel(){stopVipChatPolling();document.body.classList.remove('customer-service-focus');if(session?.role==='main')showTab('users');else loadVip()}
+function closeVipChatPanel(){stopVipChatPolling();document.body.classList.remove('customer-service-focus');if(session?.role==='main')showTab('users');else loadVipDashboardSummary()}
 function stopVipChatPolling(){if(vipChatPollTimer){clearInterval(vipChatPollTimer);vipChatPollTimer=null}}
 function startVipChatPolling(){
   stopVipChatPolling();
