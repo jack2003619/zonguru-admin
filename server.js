@@ -733,6 +733,19 @@ app.get('/api/main-admin/vip-channel/deposit-addresses', auth, async (req,res)=>
     res.set('Cache-Control','no-store');res.json(d);
   }catch(e){console.error('Main Admin VIP deposit address load:',e.message);res.status(502).json({success:false,message:'Unable to load VIP Channel deposit addresses'});}
 });
+app.get('/api/main-admin/sweet-auto-replies', auth, async (req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+  res.set('Cache-Control','no-store');
+  return proxyBackend(req,res,'/api/internal/sweet-auto-replies');
+});
+app.put('/api/main-admin/sweet-auto-replies', auth, async (req,res)=>{
+  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
+  const result=await proxyBackend(req,res,'/api/internal/sweet-auto-replies');
+  if(res.statusCode<400)await audit(req.admin,'SWEET_AUTO_REPLY_MESSAGES_UPDATE','Main Admin updated Sweet Customer Service auto reply messages');
+  res.set('Cache-Control','no-store');
+  return result;
+});
+
 app.put('/api/main-admin/vip-channel/deposit-addresses', auth, async (req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
   try{
