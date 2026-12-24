@@ -202,6 +202,10 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 </section>
 <section id="mainChat" class="panel hidden">
 <h2>Customer Service · Live Chat</h2>
+<div class="actions" style="margin:10px 0 14px">
+  <button type="button" class="primary" id="sweetAutoReplyEditButton" onclick="openSweetAutoReplyModal()">Edit Auto Reply Messages</button>
+  <span class="muted">Main Admin can edit all automatic replies sent by Sweet Support Assistant.</span>
+</div>
 <div class="actions"><button class="secondary" type="button" onclick="loadVipChatUsers()">Refresh Users</button><button id="vipChatBack" class="secondary hidden" type="button" onclick="closeVipChatPanel()">Back to VIP Channel</button></div>
 <div id="vipChatNotice" class="notice hidden"></div>
 <div class="vip-chat-translation-toolbar">
@@ -284,6 +288,27 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 <div id="globalMsg" class="notice hidden"></div>
 </div></div>
 </section>
+<div id="sweetAutoReplyModal" class="sweet-auto-reply-overlay" aria-hidden="true">
+ <div class="sweet-auto-reply-box" role="dialog" aria-modal="true" aria-labelledby="sweetAutoReplyTitle">
+  <div class="sweet-auto-reply-head"><h2 id="sweetAutoReplyTitle">Sweet Customer Service Auto Reply Messages</h2><button type="button" class="secondary" onclick="closeSweetAutoReplyModal()">Close</button></div>
+  <p class="muted">Edit all automatic replies. Saved changes apply to new user messages. Existing chat messages are not changed.</p>
+  <div class="sweet-auto-reply-fields">
+   <label>Agent request<textarea id="sweetReplyAgent" rows="3" maxlength="2000"></textarea></label>
+   <label>Deposit assistance<textarea id="sweetReplyDeposit" rows="3" maxlength="2000"></textarea></label>
+   <label>Withdrawal assistance<textarea id="sweetReplyWithdrawal" rows="3" maxlength="2000"></textarea></label>
+   <label>Login / account assistance<textarea id="sweetReplyAccount" rows="3" maxlength="2000"></textarea></label>
+   <label>VIP level assistance<textarea id="sweetReplyVip" rows="3" maxlength="2000"></textarea></label>
+   <label>Commission / profit assistance<textarea id="sweetReplyCommission" rows="3" maxlength="2000"></textarea></label>
+   <label>Order / task assistance<textarea id="sweetReplyOrder" rows="3" maxlength="2000"></textarea></label>
+   <label>Greeting (Hello / Hi)<textarea id="sweetReplyGreeting" rows="3" maxlength="2000"></textarea></label>
+   <label>Image received<textarea id="sweetReplyImage" rows="3" maxlength="2000"></textarea></label>
+   <label>General / fallback reply<textarea id="sweetReplyFallback" rows="3" maxlength="2000"></textarea></label>
+   <label>Closing sentence (added to every auto reply; optional)<textarea id="sweetReplyClosing" rows="2" maxlength="500"></textarea></label>
+  </div>
+  <div id="sweetAutoReplyMsg" class="notice hidden" role="status"></div>
+  <div class="actions"><button type="button" class="secondary" onclick="loadSweetAutoReplies()">Refresh</button><button type="button" class="primary" id="sweetAutoReplySaveButton" onclick="saveSweetAutoReplies()">Save All Auto Replies</button></div>
+ </div>
+</div>
 </main>
 <script>
 const API='https://zonguru-vip-staging-admin-api.onrender.com';
@@ -1786,5 +1811,64 @@ $('vipChatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+const SWEET_AUTO_REPLY_FIELDS=[
+ ['agent','sweetReplyAgent'],['deposit','sweetReplyDeposit'],['withdrawal','sweetReplyWithdrawal'],
+ ['account','sweetReplyAccount'],['vip','sweetReplyVip'],['commission','sweetReplyCommission'],
+ ['order','sweetReplyOrder'],['greeting','sweetReplyGreeting'],['image','sweetReplyImage'],
+ ['fallback','sweetReplyFallback'],['closing','sweetReplyClosing']
+];
+function openSweetAutoReplyModal(){
+ if(session?.role!=='main')return notice('vipChatNotice','Only the Main Admin can edit auto reply messages.','bad');
+ $('sweetAutoReplyMsg').classList.add('hidden');
+ $('sweetAutoReplyModal').classList.add('show');
+ $('sweetAutoReplyModal').setAttribute('aria-hidden','false');
+ loadSweetAutoReplies();
+}
+function closeSweetAutoReplyModal(){
+ $('sweetAutoReplyModal').classList.remove('show');
+ $('sweetAutoReplyModal').setAttribute('aria-hidden','true');
+}
+async function loadSweetAutoReplies(){
+ if(session?.role!=='main')return;
+ const button=$('sweetAutoReplyModal').querySelector('[onclick="loadSweetAutoReplies()"]');
+ if(button){button.disabled=true;button.textContent='Loading…'}
+ try{
+  const d=await request('/api/main-admin/sweet-auto-replies');
+  const messages=d.messages||{};
+  SWEET_AUTO_REPLY_FIELDS.forEach(([key,id])=>{$(id).value=String(messages[key]??'')});
+  notice('sweetAutoReplyMsg','Auto reply messages loaded.','ok');
+ }catch(e){notice('sweetAutoReplyMsg',e.message||'Unable to load auto reply messages.','bad')}
+ finally{if(button){button.disabled=false;button.textContent='Refresh'}}
+}
+async function saveSweetAutoReplies(){
+ if(session?.role!=='main')return;
+ const messages={};
+ for(const [key,id] of SWEET_AUTO_REPLY_FIELDS){
+  messages[key]=$(id).value.trim();
+  if(key!=='closing'&&!messages[key])return notice('sweetAutoReplyMsg','Every auto reply message must contain text.','bad');
+  if(messages[key].length>(key==='closing'?500:2000))return notice('sweetAutoReplyMsg','One or more messages are too long.','bad');
+ }
+ const button=$('sweetAutoReplySaveButton');button.disabled=true;button.textContent='Saving…';
+ try{
+  await request('/api/main-admin/sweet-auto-replies',{method:'PUT',body:JSON.stringify({messages})});
+  notice('sweetAutoReplyMsg','All Sweet auto reply messages saved. New user messages will receive the updated text.','ok');
+ }catch(e){notice('sweetAutoReplyMsg',e.message||'Unable to save auto reply messages.','bad')}
+ finally{button.disabled=false;button.textContent='Save All Auto Replies'}
+}
 </script>
 </body></html>
+<style>
+.sweet-auto-reply-overlay{position:fixed;inset:0;z-index:30000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.76)}
+.sweet-auto-reply-overlay.show{display:flex}
+.sweet-auto-reply-box{width:min(780px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #d5ad57;border-radius:16px;background:#111722;color:#f4e7c7;box-shadow:0 18px 60px #000b}
+.sweet-auto-reply-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sweet-auto-reply-head h2{margin:0;font-size:19px;color:#f4d68d}
+.sweet-auto-reply-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.sweet-auto-reply-fields label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:#e9d39e}
+.sweet-auto-reply-fields textarea{width:100%;box-sizing:border-box;min-height:84px;padding:10px;border:1px solid #685638;border-radius:8px;background:#0b1018;color:#fff;font:inherit;line-height:1.5;resize:vertical}
+.sweet-auto-reply-box .actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.sweet-auto-reply-box .notice{padding:10px;border-radius:8px;margin:8px 0;background:#203b2d;color:#b8f1cb}
+.sweet-auto-reply-box .notice.bad{background:#421f26;color:#ffbdc4}
+.sweet-auto-reply-box .hidden{display:none!important}
+@media(max-width:650px){.sweet-auto-reply-fields{grid-template-columns:1fr}.sweet-auto-reply-head{align-items:flex-start}.sweet-auto-reply-head h2{font-size:16px}}
+</style>
