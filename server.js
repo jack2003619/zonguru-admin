@@ -595,42 +595,6 @@ app.get('/api/public/telegram-support',async(req,res)=>{
 });
 app.get('/api/admin/events',auth,async(req,res)=>{try{const r=await fetch(BACKEND_URL+'/api/public/events',{headers:{'Cache-Control':'no-store'}});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true)return res.status(r.status||502).json({success:false,message:data.message||'Unable to load Events content'});res.json(data)}catch(e){res.status(502).json({success:false,message:'Platform backend unavailable'})}});
 app.put('/api/admin/events',auth,async(req,res)=>{try{const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');if(!bridge)return res.status(503).json({success:false,message:'Backend bridge secret is not configured'});const r=await fetch(BACKEND_URL+'/api/internal/events',{method:'PUT',headers:{'Content-Type':'application/json','x-deposit-settings-key':bridge},body:JSON.stringify(req.body||{})});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true)return res.status(r.status||502).json({success:false,message:data.message||'Unable to save Events content'});await audit(req.admin,'EVENTS_CONTENT_UPDATE','Updated Events page content');res.json(data)}catch(e){res.status(502).json({success:false,message:'Platform backend unavailable'})}});
-app.get('/api/admin/sweet-auto-replies',auth,async(req,res)=>{
-  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
-    if(!bridge)return res.status(503).json({success:false,message:'Backend bridge secret is not configured'});
-    const r=await fetch(BACKEND_URL+'/api/internal/sweet-auto-replies',{headers:{'x-deposit-settings-key':bridge,'Cache-Control':'no-store'}});
-    const data=await r.json().catch(()=>({}));
-    if(!r.ok||data.success!==true)return res.status(r.status||502).json({success:false,message:data.message||'Unable to load Sweet auto reply messages'});
-    res.set('Cache-Control','no-store');
-    res.json(data);
-  }catch(error){
-    console.error('Sweet auto reply settings proxy:',error.message);
-    res.status(502).json({success:false,message:'Platform backend unavailable'});
-  }
-});
-app.put('/api/admin/sweet-auto-replies',auth,async(req,res)=>{
-  if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
-  try{
-    const bridge=String(process.env.BACKEND_BRIDGE_SECRET||'');
-    if(!bridge)return res.status(503).json({success:false,message:'Backend bridge secret is not configured'});
-    const r=await fetch(BACKEND_URL+'/api/internal/sweet-auto-replies',{
-      method:'PUT',
-      headers:{'Content-Type':'application/json','x-deposit-settings-key':bridge},
-      body:JSON.stringify(req.body||{})
-    });
-    const data=await r.json().catch(()=>({}));
-    if(!r.ok||data.success!==true)return res.status(r.status||502).json({success:false,message:data.message||'Unable to save Sweet auto reply messages'});
-    await audit(req.admin,'SWEET_AUTO_REPLY_UPDATE','Updated Sweet Customer Service auto-reply messages');
-    res.set('Cache-Control','no-store');
-    res.json(data);
-  }catch(error){
-    console.error('Sweet auto reply settings update proxy:',error.message);
-    res.status(502).json({success:false,message:'Platform backend unavailable'});
-  }
-});
-
 app.get('/api/admin/telegram-support',auth,async(req,res)=>{
   if(!isSuperAdmin(req))return res.status(403).json({success:false,message:'Main admin only'});
   try{const s=await PlatformSetting.findOne({key:'telegram_support_url'}).lean();res.json({success:true,url:normalizeTelegramSupportUrl(s?.value?.url)||DEFAULT_TELEGRAM_SUPPORT_URL})}
