@@ -927,7 +927,7 @@ app.post('/api/vip-channel-admin/chat/:userId/reply', vipChannelAdminAuth, async
 
 app.get('/api/vip-channel-admin/activations', vipChannelAdminAuth, async (req, res) => {
   try {
-    const users = await User.find({ role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }).select('_id username').lean();
+    const users = await User.find(await vipChannelAdminUserFilter(req)).select('_id username').lean();
     const ids = users.map(user => user._id);
     const activations = ids.length ? await VipChannelActivation.find({ userId: { $in: ids } }).sort({ startedAt: -1 }).limit(2000).lean() : [];
     const names = new Map(users.map(user => [String(user._id), user.username]));
@@ -945,7 +945,7 @@ app.patch('/api/vip-channel-admin/activations/:id/failed', vipChannelAdminAuth, 
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid activation id' });
     const activation = await VipChannelActivation.findById(req.params.id);
     if (!activation) return res.status(404).json({ success: false, message: 'Activation record not found' });
-    const user = await User.findOne({ _id: activation.userId, role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) }).select('_id').lean();
+    const user = await vipChannelScopedUser(req, activation.userId, false);
     if (!user) return res.status(403).json({ success: false, message: 'You can only edit activation records for users assigned to your account' });
     if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
     if (!['active', 'completed', 'success_pending'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
@@ -966,7 +966,7 @@ app.patch('/api/vip-channel-admin/activations/:id/successful', vipChannelAdminAu
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid activation id' });
     const activation = await VipChannelActivation.findById(req.params.id);
     if (!activation) return res.status(404).json({ success: false, message: 'Activation record not found' });
-    const user = await User.findOne({ _id: activation.userId, role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) }).select('_id').lean();
+    const user = await vipChannelScopedUser(req, activation.userId, false);
     if (!user) return res.status(403).json({ success: false, message: 'You can only edit activation records for users assigned to your account' });
     if (activation.status === 'completed') return res.json({ success: true, activation: { id: String(activation._id), status: activation.status } });
     if (activation.status === 'failed') return res.status(409).json({ success: false, message: 'A settled FAILED activation cannot be changed to successful' });
@@ -3215,9 +3215,29 @@ function vipChannelUserFilterForMain() {
 }
 async function vipChannelAdminUserFilter(req) {
   if (req.vipChannelAdmin?.adminType === 'second_admin') {
-    const codes = await AdminInviteCode.find({ ownerAdminId: String(req.vipChannelAdmin.id) }).distinct('code');
-    if (!codes.length) return { role: 'user', _id: { $in: [] } };
-    return { role: 'user', ownerAdminId: String(req.vipChannelAdmin.id), inviteCodeUsed: { $in: codes } };
+    const ownerId = String(req.vipChannelAdmin.id);
+    // Second Admin registrations exist in both the legacy invite-code fields
+    // and the dedicated Sweet VIP Channel invite-code fields. Query both
+    // ownership paths so every user registered with this admin's own code
+    // appears consistently in My Users, Activation Records, and User History.
+    const [legacyCodes, vipCodes] = await Promise.all([
+      AdminInviteCode.find({ ownerAdminId: ownerId }).distinct('code'),
+      VipChannelInviteCode.find({ ownerVipAdminId: ownerId }).distinct('code')
+    ]);
+    const ownership = [];
+    if (legacyCodes.length) ownership.push({
+      ownerAdminId: ownerId,
+      inviteCodeUsed: { $in: legacyCodes }
+    });
+    if (vipCodes.length) ownership.push({
+      vipChannelOwnerAdminId: ownerId,
+      $or: [
+        { vipChannelInviteCodeUsed: { $in: vipCodes } },
+        { inviteCodeUsed: { $in: vipCodes } }
+      ]
+    });
+    if (!ownership.length) return { role: 'user', _id: { $in: [] } };
+    return { role: 'user', $or: ownership };
   }
   return { role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) };
 }
@@ -3225,7 +3245,7 @@ async function vipChannelScopedUser(req, userId, isMain) {
   if (!mongoose.isValidObjectId(userId)) return null;
   const filter = isMain ? vipChannelUserFilterForMain() : await vipChannelAdminUserFilter(req);
   return User.findOne({ ...filter, _id: userId })
-    .select('_id username email phone avatarUrl lastSeenAt vipChannelOwnerAdminId ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit')
+    .select('_id username email phone avatarUrl lastSeenAt vipChannelOwnerAdminId vipChannelInviteCodeUsed ownerAdminId inviteCodeUsed vipChannelProfitRate totalProfit')
     .lean();
 }
 async function vipChannelSetProfitRate(req, res, userId, isMain) {
