@@ -945,7 +945,7 @@ app.patch('/api/vip-channel-admin/activations/:id/failed', vipChannelAdminAuth, 
     const user = await User.findOne({ _id: activation.userId, role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) }).select('_id').lean();
     if (!user) return res.status(403).json({ success: false, message: 'You can only edit activation records for users assigned to your account' });
     if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
-    if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
+    if (!['active', 'completed', 'success_pending'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
     const nextStatus = activation.status === 'active' ? 'failed_pending' : 'failed';
     activation.status = nextStatus;
     activation.failedRequestedAt = new Date();
@@ -1580,7 +1580,7 @@ app.patch('/api/main-admin/vip-channel/activations/:id/failed', auth, async (req
     const user = await User.findOne({ _id: activation.userId, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('_id').lean();
     if (!user) return res.status(404).json({ success: false, message: 'Sweet user not found' });
     if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
-    if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
+    if (!['active', 'completed', 'success_pending'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
     const nextStatus = activation.status === 'active' ? 'failed_pending' : 'failed';
     activation.status = nextStatus;
     activation.failedRequestedAt = new Date();
