@@ -936,6 +936,28 @@ app.get('/api/vip-channel-admin/activations', vipChannelAdminAuth, async (req, r
   }
 });
 
+
+app.patch('/api/vip-channel-admin/activations/:id/failed', vipChannelAdminAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid activation id' });
+    const activation = await VipChannelActivation.findById(req.params.id);
+    if (!activation) return res.status(404).json({ success: false, message: 'Activation record not found' });
+    const user = await User.findOne({ _id: activation.userId, role: 'user', vipChannelOwnerAdminId: String(req.vipChannelAdmin.id) }).select('_id').lean();
+    if (!user) return res.status(403).json({ success: false, message: 'You can only edit activation records for users assigned to your account' });
+    if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
+    if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
+    const nextStatus = activation.status === 'active' && new Date(activation.completesAt) > new Date() ? 'failed_pending' : 'failed';
+    activation.status = nextStatus;
+    activation.failedRequestedAt = new Date();
+    activation.failedBy = String(req.vipChannelAdmin.username || req.vipChannelAdmin.id || 'Second Admin');
+    await activation.save();
+    res.json({ success: true, activation: { id: String(activation._id), status: activation.status, completesAt: activation.completesAt } });
+  } catch (error) {
+    console.error('Second Admin mark VIP activation failed:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update activation record' });
+  }
+});
+
 app.get('/api/vip-channel-admin/media', vipChannelAdminAuth, async (req, res) => {
   try {
     const items = await VipChannelMedia.find({ ownerVipAdminId: req.vipChannelAdmin.id }).sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
@@ -1529,6 +1551,30 @@ app.get('/api/main-admin/vip-channel/activations', auth, async (req, res) => {
   } catch (error) {
     console.error('Main Admin VIP Channel activations:', error.message);
     res.status(500).json({ success: false, message: 'Unable to load VIP Channel activation records' });
+  }
+});
+
+
+app.patch('/api/main-admin/vip-channel/activations/:id/failed', auth, async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid activation id' });
+    const activation = await VipChannelActivation.findById(req.params.id);
+    if (!activation) return res.status(404).json({ success: false, message: 'Activation record not found' });
+    const user = await User.findOne({ _id: activation.userId, role: 'user', $or: [{ vipChannelOwnerAdminId: { $ne: null } }, { vipChannelJoinedAt: { $ne: null } }] }).select('_id').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Sweet user not found' });
+    if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
+    if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
+    const nextStatus = activation.status === 'active' && new Date(activation.completesAt) > new Date() ? 'failed_pending' : 'failed';
+    activation.status = nextStatus;
+    activation.failedRequestedAt = new Date();
+    activation.failedBy = String(req.admin.username || 'Main Admin');
+    await activation.save();
+    await audit(req.admin, 'VIP_CHANNEL_ACTIVATION_FAILED', 'Marked activation ' + String(activation.orderNumber || activation._id) + ' as ' + nextStatus, { targetUserId: user._id });
+    res.json({ success: true, activation: { id: String(activation._id), status: activation.status, completesAt: activation.completesAt } });
+  } catch (error) {
+    console.error('Main Admin mark VIP activation failed:', error.message);
+    res.status(500).json({ success: false, message: 'Unable to update activation record' });
   }
 });
 
