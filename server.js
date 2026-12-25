@@ -2642,7 +2642,7 @@ app.get('/api/admin/users/:id/history', auth, async (req,res)=>{
   const activationHistory=activations.map(a=>({
    id:String(a._id),activationId:String(a.activationId||a._id),orderNumber:a.orderNumber||'',
    choice:a.choice||'',choices:Array.isArray(a.choices)?a.choices:[],
-   vipAdmin:a.vipAdmin||a.vipChannelOwnerAdminUsername||user.vipChannelOwnerAdminUsername||'',
+   vipAdmin:a.vipAdmin||a.vipChannelOwnerAdminUsername||user.vipChannelOwnerAdminUsername||(isMain?'':req.vipChannelAdmin?.username)||'',
    amount:Number(a.amountUSDT||a.amount||0),amountUSDT:Number(a.amountUSDT||a.amount||0),
    profit:Number(a.profitUSDT||a.profit||0),profitUSDT:Number(a.profitUSDT||a.profit||0),
    profitRate:Number(a.profitRate||0),status:a.status||'active',
