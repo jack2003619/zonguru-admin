@@ -968,7 +968,7 @@ app.patch('/api/vip-channel-admin/activations/:id/successful', vipChannelAdminAu
     if (activation.status === 'completed') return res.json({ success: true, activation: { id: String(activation._id), status: activation.status } });
     if (activation.status === 'failed') return res.status(409).json({ success: false, message: 'A settled FAILED activation cannot be changed to successful' });
     if (!['active', 'failed_pending', 'success_pending'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
-    activation.status = 'success_pending'; activation.successRequestedAt = new Date(); activation.successBy = String(req.vipChannelAdmin.username || req.vipChannelAdmin.id || 'Second Admin');
+    activation.status = 'active'; activation.failedRequestedAt = null; activation.failedBy = ''; activation.successRequestedAt = new Date(); activation.successBy = String(req.vipChannelAdmin.username || req.vipChannelAdmin.id || 'Second Admin');
     await activation.save();
     res.json({ success: true, activation: { id: String(activation._id), status: activation.status, completesAt: activation.completesAt } });
   } catch (error) { console.error('Second Admin mark VIP activation successful:', error.message); res.status(500).json({ success: false, message: 'Unable to update activation record' }); }
@@ -1605,7 +1605,7 @@ app.patch('/api/main-admin/vip-channel/activations/:id/successful', auth, async 
     if (activation.status === 'completed') return res.json({ success: true, activation: { id: String(activation._id), status: activation.status } });
     if (activation.status === 'failed') return res.status(409).json({ success: false, message: 'A settled FAILED activation cannot be changed to successful' });
     if (!['active', 'failed_pending', 'success_pending'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
-    activation.status = 'success_pending'; activation.successRequestedAt = new Date(); activation.successBy = String(req.admin.username || 'Main Admin');
+    activation.status = 'active'; activation.failedRequestedAt = null; activation.failedBy = ''; activation.successRequestedAt = new Date(); activation.successBy = String(req.admin.username || 'Main Admin');
     await activation.save();
     await audit(req.admin, 'VIP_CHANNEL_ACTIVATION_SUCCESSFUL', 'Marked activation ' + String(activation.orderNumber || activation._id) + ' as success_pending', { targetUserId: user._id });
     res.json({ success: true, activation: { id: String(activation._id), status: activation.status, completesAt: activation.completesAt } });
