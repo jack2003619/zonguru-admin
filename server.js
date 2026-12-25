@@ -946,7 +946,7 @@ app.patch('/api/vip-channel-admin/activations/:id/failed', vipChannelAdminAuth, 
     if (!user) return res.status(403).json({ success: false, message: 'You can only edit activation records for users assigned to your account' });
     if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
     if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
-    const nextStatus = activation.status === 'active' && new Date(activation.completesAt) > new Date() ? 'failed_pending' : 'failed';
+    const nextStatus = activation.status === 'active' ? 'failed_pending' : 'failed';
     activation.status = nextStatus;
     activation.failedRequestedAt = new Date();
     activation.failedBy = String(req.vipChannelAdmin.username || req.vipChannelAdmin.id || 'Second Admin');
@@ -1565,7 +1565,7 @@ app.patch('/api/main-admin/vip-channel/activations/:id/failed', auth, async (req
     if (!user) return res.status(404).json({ success: false, message: 'Sweet user not found' });
     if (activation.status === 'failed' || activation.status === 'failed_pending') return res.status(409).json({ success: false, message: 'This activation has already been marked as failed' });
     if (!['active', 'completed'].includes(String(activation.status))) return res.status(409).json({ success: false, message: 'This activation cannot be changed' });
-    const nextStatus = activation.status === 'active' && new Date(activation.completesAt) > new Date() ? 'failed_pending' : 'failed';
+    const nextStatus = activation.status === 'active' ? 'failed_pending' : 'failed';
     activation.status = nextStatus;
     activation.failedRequestedAt = new Date();
     activation.failedBy = String(req.admin.username || 'Main Admin');
