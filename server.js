@@ -2639,7 +2639,18 @@ app.get('/api/admin/users/:id/history', auth, async (req,res)=>{
   const normalizedTxs=txs.map(t=>({createdAt:t.createdAt,type:String(t.type||''),amount:Number(t.amount||t.amountUSDT||0),status:t.status||'',note:t.note||t.rejectionReason||'',details:t.details||null}));
   const deposits=normalizedTxs.filter(t=>/deposit/i.test(t.type));
   const withdrawals=normalizedTxs.filter(t=>/withdraw/i.test(t.type));
-  const activationHistory=activations.map(a=>({createdAt:a.startedAt||a.createdAt||a.completedAt||null,orderNumber:a.orderNumber||'',amount:Number(a.amountUSDT||a.amount||0),profit:Number(a.profitUSDT||a.profit||0),profitRate:Number(a.profitRate||0),status:a.status||'',completedAt:a.completedAt||a.completesAt||null}));
+  const activationHistory=activations.map(a=>({
+   id:String(a._id),activationId:String(a.activationId||a._id),orderNumber:a.orderNumber||'',
+   choice:a.choice||'',choices:Array.isArray(a.choices)?a.choices:[],
+   vipAdmin:a.vipAdmin||a.vipChannelOwnerAdminUsername||user.vipChannelOwnerAdminUsername||'',
+   amount:Number(a.amountUSDT||a.amount||0),amountUSDT:Number(a.amountUSDT||a.amount||0),
+   profit:Number(a.profitUSDT||a.profit||0),profitUSDT:Number(a.profitUSDT||a.profit||0),
+   profitRate:Number(a.profitRate||0),status:a.status||'active',
+   createdAt:a.startedAt||a.createdAt||a.completedAt||null,startedAt:a.startedAt||a.createdAt||null,
+   completesAt:a.completesAt||null,completedAt:a.completedAt||null,
+   failedRequestedAt:a.failedRequestedAt||null,successRequestedAt:a.successRequestedAt||null,
+   failedBy:a.failedBy||'',successBy:a.successBy||''
+  }));
   const history=[...normalizedTxs,...audits.map(x=>({createdAt:x.createdAt,type:x.action,amount:0,status:'audit',details:x.details||''}))].sort((x,y)=>new Date(y.createdAt)-new Date(x.createdAt));
   const registrations=activity.filter(x=>x.eventType==='register').sort((x,y)=>new Date(x.createdAt)-new Date(y.createdAt));
   const logins=activity.filter(x=>x.eventType==='login');
