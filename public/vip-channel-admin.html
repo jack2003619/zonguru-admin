@@ -810,7 +810,10 @@ function updateActivationCountdowns(){
  });
 }
 async function refreshActivationHistoryLive(){
- if(!document.querySelector('[data-tab="activations"].active'))return;
+ const activationPageVisible=session?.role==='main'
+  ? Boolean(document.querySelector('[data-tab="activations"].active'))
+  : Boolean($('vipActivations')&&!$('vipActivations').classList.contains('hidden'));
+ if(!activationPageVisible)return;
  try{
   if(session?.role==='main'){
    const d=await request('/api/main-admin/vip-channel/activations');renderMainActivations(d.activations||[]);
