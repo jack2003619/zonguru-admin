@@ -874,6 +874,30 @@ function openVipUserSettings(button,role){
  indices.forEach((index,i)=>{const cell=row.cells[index];if(!cell)return;const card=document.createElement('div');card.style.cssText='min-width:0;padding:12px;border:1px solid #594629;border-radius:12px;background:#0b1018';const label=document.createElement('strong');label.textContent=labels[i]||'User Control';label.style.cssText='display:block;color:#d8b46a;margin-bottom:9px';const host=document.createElement('div');const placeholder=document.createComment('settings-control-placeholder');cell.appendChild(placeholder);while(cell.firstChild&&cell.firstChild!==placeholder)host.appendChild(cell.firstChild);card.append(label,host);grid.appendChild(card);items.push({cell,host,placeholder,index})});
  const balanceInput=row.querySelector('input[id^="mainbal_"],input[id^="vipbal_"]');
  const userId=balanceInput?.id?.split('_').slice(1).join('_')||'';
+ if(!main&&userId){
+  const user=(window._vipUsers||[]).find(x=>String(x._id)===userId);
+  const rateCard=document.createElement('div');rateCard.style.cssText='min-width:0;padding:12px;border:1px solid #594629;border-radius:12px;background:#0b1018';
+  const rateLabel=document.createElement('strong');rateLabel.textContent='Activation Profit Rate (%)';rateLabel.style.cssText='display:block;color:#d8b46a;margin-bottom:9px';
+  const rateHint=document.createElement('div');rateHint.style.cssText='font-size:13px;color:#b8c2cf;margin-bottom:8px';rateHint.textContent=user&&user.vipChannelProfitRate!==null&&user.vipChannelProfitRate!==undefined?'Current user-specific rate: '+Number(user.vipChannelProfitRate)+'%':'Using assigned VIP Admin default rate';
+  rateHint.setAttribute('data-settings-user-profit-rate-hint','true');
+  const rateInput=document.createElement('input');rateInput.type='number';rateInput.min='0';rateInput.max='100';rateInput.step='0.01';rateInput.placeholder='Default';rateInput.id='settingsUserProfitRate';rateInput.value=user&&user.vipChannelProfitRate!==null&&user.vipChannelProfitRate!==undefined?String(user.vipChannelProfitRate):'';rateInput.style.cssText='width:100%;box-sizing:border-box;margin-bottom:8px';
+  const rateSave=document.createElement('button');rateSave.type='button';rateSave.className='primary';rateSave.textContent='Save Activation Profit Rate';
+  rateSave.onclick=async()=>{
+   const raw=rateInput.value.trim(),profitRate=raw===''?null:Number(raw);
+   if(profitRate!==null&&(!Number.isFinite(profitRate)||profitRate<0||profitRate>100))return notice('globalMsg','Profit rate must be between 0 and 100%.','bad');
+   if(!confirm(profitRate===null?'Reset this user to the assigned VIP Admin default profit rate?':'Set this user activation profit rate to '+profitRate+'%?'))return;
+   rateSave.disabled=true;
+   try{
+    const d=await request('/api/vip-channel-admin/users/'+encodeURIComponent(userId)+'/profit-rate',{method:'POST',body:JSON.stringify({profitRate})});
+    rateHint.textContent=d.profitRate===null?'Using assigned VIP Admin default rate':'Current user-specific rate: '+Number(d.profitRate)+'%';
+    rateInput.value=d.profitRate===null?'':String(d.profitRate);
+    notice('globalMsg',d.message||'User activation profit rate saved.','ok');
+    await refreshVipUserManagement();
+   }catch(e){notice('globalMsg',e.message||'Unable to save activation profit rate.','bad')}
+   finally{rateSave.disabled=false}
+  };
+  rateCard.append(rateLabel,rateHint,rateInput,rateSave);grid.appendChild(rateCard);
+ }
  if(userId){
   const profitCard=document.createElement('div');profitCard.style.cssText='min-width:0;padding:12px;border:1px solid #594629;border-radius:12px;background:#0b1018';
   const profitLabel=document.createElement('strong');profitLabel.textContent='Profit Adjustment (USDT)';profitLabel.style.cssText='display:block;color:#d8b46a;margin-bottom:9px';
