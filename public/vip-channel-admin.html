@@ -836,11 +836,19 @@ function updateActivationNotificationBadges(count){
  const value=Math.max(0,Number(count||0));
  ['mainActivationBadge','vipActivationBadge'].forEach(id=>{const el=$(id);if(!el)return;el.textContent=value>99?'99+':String(value);el.classList.toggle('hidden',value<=0)});
 }
+function showActivationNotificationToast(count){
+ const old=document.getElementById('activationLiveToast');if(old)old.remove();
+ const toast=document.createElement('div');toast.id='activationLiveToast';
+ toast.textContent=count===1?'🔔 New user activation received':'🔔 New user activations received: '+count;
+ toast.setAttribute('role','alert');
+ toast.style.cssText='position:fixed;z-index:999999;top:18px;right:18px;max-width:min(92vw,380px);padding:15px 20px;border-radius:12px;background:#123d31;color:#fff;border:1px solid #35bd8b;box-shadow:0 12px 35px rgba(0,0,0,.35);font-weight:800;font-size:14px;line-height:1.45;display:block;opacity:1;pointer-events:none';
+ document.body.appendChild(toast);setTimeout(()=>{toast.style.transition='opacity .35s';toast.style.opacity='0';setTimeout(()=>toast.remove(),400)},6500);
+}
 async function refreshNewActivationNotifications(){
  if(!session?.token)return;
  try{
   const path=session.role==='main'?'/api/main-admin/vip-channel/activations':'/api/vip-channel-admin/activations';
-  const data=await request(path),items=Array.isArray(data.activations)?data.activations:[];
+  const data=await request(path),items=Array.isArray(data.activations)?data.activations:(Array.isArray(data.items)?data.items:[]);
   const ids=items.map(x=>String(x._id||x.activationId||x.orderNumber||'')).filter(Boolean);
   if(activationNotificationIds===null){activationNotificationIds=new Set(ids);return}
   const fresh=ids.filter(id=>!activationNotificationIds.has(id));
@@ -848,7 +856,7 @@ async function refreshNewActivationNotifications(){
   if(fresh.length){
    activationNotificationCount+=fresh.length;
    updateActivationNotificationBadges(activationNotificationCount);
-   notice('globalMsg',fresh.length===1?'New user activation received.':'New user activations received: '+fresh.length,'ok');
+   showActivationNotificationToast(fresh.length);
    if(session.role==='main'&&document.querySelector('[data-tab="activations"].active'))renderMainActivations(items);
    if(session.role!=='main'&&$('vipActivations')&&!$('vipActivations').classList.contains('hidden'))refreshActivationHistoryLive();
   }
