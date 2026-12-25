@@ -912,7 +912,42 @@ async function openVipUserChat(userId){
  await openVipChatUser(userId);
 }
 
+function renderSweetHistoryActivations(rows){
+ const escH=v=>esc(v??'—'),dt=v=>v?new Date(v).toLocaleString():'—';
+ const duration=x=>{const sec=Math.max(0,Math.round((new Date(x.completesAt||0)-new Date(x.startedAt||x.createdAt||0))/1000));return sec>=60?(sec%60?Math.floor(sec/60)+'m '+sec%60+'s':sec/60+'m'):sec+'s'};
+ const body=(rows||[]).map(x=>{
+  const id=String(x.id||x._id||''),status=String(x.status||'active'),pending=['active','failed_pending','success_pending'].includes(status);
+  const selected=Array.isArray(x.choices)&&x.choices.length?x.choices:(x.choice?[x.choice]:[]);
+  const selectedLabel=selected.length?selected.join(', '):'Not recorded';
+  const statusLabel=status==='failed_pending'?'FAILED · waiting for timer':(status==='success_pending'||(status==='active'&&x.successRequestedAt))?'SUCCESSFUL · waiting for timer':status==='failed'?'FAILED':status==='completed'?'SUCCESSFUL':'Order Progressing';
+  const statusStyle=status==='failed'?'color:#ff6577;font-weight:800':status==='completed'?'color:#57d69b;font-weight:800':'color:#f0c879;font-weight:700';
+  const actions=pending?'<div class="actions" style="display:flex;gap:6px;flex-wrap:wrap"><button class="danger" type="button" onclick="markHistoryActivation(\''+escH(id)+'\',\'failed\')">Failed</button><button class="success" type="button" onclick="markHistoryActivation(\''+escH(id)+'\',\'successful\')">Successful</button></div>':status==='completed'?'<strong style="color:#57d69b">SUCCESSFUL</strong>':status==='failed'?'<strong style="color:#ff6577">FAILED</strong>':'—';
+  return '<tr><td><code>'+escH(x.activationId||id)+'</code></td><td>'+escH(x.orderNumber||'—')+'</td><td><strong>'+escH(selectedLabel)+'</strong></td><td>'+escH(x.vipAdmin||'—')+'</td><td>'+Number(x.amountUSDT??x.amount??0).toFixed(2)+' USDT</td><td>'+Number(x.profitUSDT??x.profit??0).toFixed(2)+' USDT ('+Number(x.profitRate||0)+'%)</td><td style="'+statusStyle+'">'+escH(statusLabel)+'</td><td>'+dt(x.startedAt||x.createdAt)+'</td><td>'+dt(x.completesAt)+'</td><td><span class="activation-countdown" data-completes-at="'+(x.completesAt?new Date(x.completesAt).getTime():0)+'">'+(pending?'Loading…':'—')+'</span><br><small>'+duration(x)+'</small></td><td>'+actions+'</td></tr>';
+ }).join('');
+ return '<div class="tablewrap" style="margin:10px 0;max-height:48vh;overflow:auto"><table style="min-width:1250px"><thead><tr><th>Activation ID</th><th>Order</th><th>Selected Button</th><th>VIP Admin</th><th>Amount</th><th>Profit</th><th>Status</th><th>Started</th><th>Completes</th><th>Duration</th><th>Action</th></tr></thead><tbody>'+(body||'<tr><td colspan="11">No activation records.</td></tr>')+'</tbody></table></div>';
+}
+async function refreshSweetHistoryActivations(){
+ const userId=window._sweetHistoryUserId,modal=document.getElementById('sweetVipUserHistoryModal');
+ if(!userId||!modal)return;
+ try{
+  const base=session?.role==='main'?'/api/main-admin/vip-channel/users/':'/api/vip-channel-admin/users/';
+  const d=await request(base+encodeURIComponent(String(userId))+'/history');
+  const section=document.getElementById('sweetHistoryActivationSection');
+  if(section)section.innerHTML=renderSweetHistoryActivations(d.activations||[]);
+  updateActivationCountdowns();
+ }catch(e){console.warn('Activation history refresh failed:',e.message)}
+}
+async function markHistoryActivation(id,decision){
+ if(decision==='failed')await failVipActivation(id);else await succeedVipActivation(id);
+ await refreshSweetHistoryActivations();
+}
+if(!window._sweetHistoryActivationPoller)window._sweetHistoryActivationPoller=setInterval(()=>{
+ if(document.getElementById('sweetVipUserHistoryModal')&&window._sweetHistoryUserId)refreshSweetHistoryActivations();
+ else window._sweetHistoryUserId=null;
+},2000);
+
 async function openVipUserHistory(userId){
+ window._sweetHistoryUserId=String(userId);
  const main=session?.role==='main',base=main?'/api/main-admin/vip-channel/users/':'/api/vip-channel-admin/users/',modalId='sweetVipUserHistoryModal';
  let modal=document.getElementById(modalId);
  if(!modal){modal=document.createElement('div');modal.id=modalId;modal.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px';modal.innerHTML='<section style="width:min(1100px,100%);max-height:92vh;overflow:auto;background:#101722;border:1px solid #b58e45;border-radius:16px;padding:18px;color:#f4f0e8"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="sweetHistoryTitle">User History</h2><button type="button" onclick="document.getElementById(\'sweetVipUserHistoryModal\').remove()">Close ✕</button></div><div id="sweetHistoryContent"><p class="muted">Loading user history…</p></div></section>';modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});document.body.appendChild(modal)}else modal.style.display='flex';
@@ -925,7 +960,7 @@ async function openVipUserHistory(userId){
   host.innerHTML='<div class="grid"><div class="stat"><b>Registration</b><small>Date: '+escH(dt(reg.date))+'</small><br><small>IP: '+escH(reg.ip||'Not recorded')+'</small><br><small>Device: '+escH(reg.device||'—')+'</small></div><div class="stat"><b>Latest Login</b><small>Date: '+escH(dt(last?.date))+'</small><br><small>IP: '+escH(last?.ip||'Not recorded')+'</small><br><small>Device: '+escH(last?.device||'—')+'</small></div></div>'+
    '<h3>Deposit History</h3>'+table(d.deposits||[],[['Date',x=>dt(x.createdAt)],['Type',x=>x.type],['Amount',x=>Number(x.amount||0).toFixed(2)],['Status',x=>x.status],['Details',x=>x.note||JSON.stringify(x.details||{})]],'No deposit records.')+
    '<h3>Withdrawal History</h3>'+table(d.withdrawals||[],[['Date',x=>dt(x.createdAt)],['Type',x=>x.type],['Amount',x=>Number(x.amount||0).toFixed(2)],['Status',x=>x.status],['Details',x=>x.note||JSON.stringify(x.details||{})]],'No withdrawal records.')+
-   '<h3>Activation History</h3>'+table(d.activations||[],[['Date',x=>dt(x.createdAt)],['Order',x=>x.orderNumber],['Amount',x=>Number(x.amount||0).toFixed(2)],['Profit',x=>Number(x.profit||0).toFixed(2)],['Profit %',x=>Number(x.profitRate||0)+'%'],['Status',x=>x.status]],'No activation records.')+
+   '<h3>Activation History</h3><div id="sweetHistoryActivationSection">'+renderSweetHistoryActivations(d.activations||[])+'</div>'+
    '<h3>Login IP History</h3>'+table(a.loginHistory||[],[['Date',x=>dt(x.date)],['IP Address',x=>x.ip||'Not recorded'],['Device',x=>x.device||'—']],'No login history recorded.');
  }catch(error){host.innerHTML='<div class="notice bad">'+esc(error.message||'Unable to load user history')+'</div>'}
 }
