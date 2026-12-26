@@ -396,13 +396,26 @@ function makeVipChannelInviteCode() {
 
 async function audit(admin, action, details, extra = {}) {
   try {
-    await Audit.create({
-      adminId: mongoose.isValidObjectId(admin.id) ? admin.id : undefined,
+    const adminType = String(extra.adminRole || admin?.adminType || '');
+    const adminRole = adminType === 'superadmin' ? 'Main Admin'
+      : adminType === 'second_admin' ? 'Second Admin'
+      : adminType === 'vip_channel_admin' ? 'VIP Channel Admin'
+      : adminType || 'Administrator';
+    const record = {
+      adminId: mongoose.isValidObjectId(admin?.id) ? admin.id : undefined,
+      adminUsername: String(admin?.username || 'Admin').slice(0, 100),
+      adminRole,
       action,
-      details,
+      details: String(details || '').slice(0, 2000),
       targetUserId: extra.targetUserId,
       targetTransactionId: extra.targetTransactionId
-    });
+    };
+    if (Number.isFinite(Number(extra.amount))) record.amount = Number(Number(extra.amount).toFixed(2));
+    if (extra.currency) record.currency = String(extra.currency).slice(0, 12).toUpperCase();
+    if (Number.isFinite(Number(extra.previousBalance))) record.previousBalance = Number(Number(extra.previousBalance).toFixed(2));
+    if (Number.isFinite(Number(extra.newBalance))) record.newBalance = Number(Number(extra.newBalance).toFixed(2));
+    if (extra.transactionId) record.transactionId = String(extra.transactionId).slice(0, 100);
+    await Audit.create(record);
   } catch (error) {
     console.error('Audit error:', error.message);
   }
@@ -1272,9 +1285,11 @@ async function applyVipChannelBalanceChange(req, res, targetUser, delta, actor) 
         console.error('VIP Channel balance ledger write failed after confirmed balance update:', ledgerError.message);
       }
     }
-    await audit({ id: actor.id, username: actor.username }, amount > 0 ? 'VIP_CHANNEL_BALANCE_ADD' : 'VIP_CHANNEL_BALANCE_SUBTRACT',
+    await audit({ id: actor.id, username: actor.username, adminType: actor.adminType || 'vip_channel_admin' }, amount > 0 ? 'VIP_CHANNEL_BALANCE_ADD' : 'VIP_CHANNEL_BALANCE_SUBTRACT',
       (amount > 0 ? '+' : '') + amount.toFixed(2) + ' USDT for VIP Channel user ' + targetUser.username + '; new balance ' + balance.toFixed(2) + ' USDT',
-      { targetUserId: targetUser._id });
+      { targetUserId: targetUser._id, amount: Math.abs(amount), currency: 'USDT',
+        previousBalance: result.previousBalance, newBalance: balance,
+        adminRole: actor.adminType || 'vip_channel_admin' });
     const message = transactionId ? 'User balance updated successfully' : 'Balance updated, but its transaction record could not be saved. Do not repeat the adjustment; contact support.';
     return res.json({ ...result, success: true, transactionId, message });
   } catch (error) {
@@ -3632,7 +3647,7 @@ async function reviewVipChannelTransaction(req, res, isMain, decision) {
     if (isMain && !isSuperAdmin(req)) return res.status(403).json({ success: false, message: 'Main admin only' });
     const transactionId = String(req.params.id || '');
     if (!mongoose.isValidObjectId(transactionId)) return res.status(400).json({ success: false, message: 'Invalid transaction id' });
-    const tx = await Transaction.findById(transactionId).select('userId type status').lean();
+    const tx = await Transaction.findById(transactionId).select('userId type status amount currency transactionId').lean();
     if (!tx || !['deposit','withdrawal'].includes(String(tx.type))) return res.status(404).json({ success: false, message: 'VIP Channel transaction not found' });
     const user = await User.findOne({ _id: tx.userId, ...(isMain ? vipChannelUserFilterForMain() : { role: 'user', vipChannelOwnerAdminId: req.vipChannelAdmin.id }) }).select('_id username vipChannelOwnerAdminId').lean();
     if (!user) return res.status(404).json({ success: false, message: 'Transaction is outside your VIP Channel users' });
@@ -3647,7 +3662,17 @@ async function reviewVipChannelTransaction(req, res, isMain, decision) {
     const raw = await remote.text();
     let result; try { result = JSON.parse(raw); } catch { result = { success: false, message: 'Platform backend returned invalid JSON' }; }
     if (!remote.ok || result.success !== true) return res.status(remote.status || 502).json({ success: false, message: result.message || 'Transaction review was not confirmed' });
-    await audit({ id: actor.id, username: actor.username }, 'VIP_CHANNEL_TRANSACTION_' + decision.toUpperCase(), decision + 'd VIP Channel ' + tx.type + ' for ' + user.username, { targetUserId: user._id, targetTransactionId: tx._id });
+    await audit({ id: actor.id, username: actor.username, adminType: isMain ? 'superadmin' : (actor.adminType || 'vip_channel_admin') }, 'VIP_CHANNEL_TRANSACTION_' + decision.toUpperCase(), decision + 'd VIP Channel ' + tx.type + ' for ' + user.username, { targetUserId: user._id, targetTransactionId: tx._id });
+    if (decision === 'approve' && String(tx.type).toLowerCase() === 'deposit') {
+      const role = isMain ? 'superadmin' : (actor.adminType || 'vip_channel_admin');
+      const amount = Number(tx.amount || 0);
+      const currency = String(tx.currency || 'USDT').toUpperCase();
+      await audit({ id: actor.id, username: actor.username, adminType: role },
+        'VIP_CHANNEL_DEPOSIT_ACCEPT',
+        'Accepted deposit of ' + amount.toFixed(2) + ' ' + currency + ' for VIP Channel user ' + user.username,
+        { targetUserId: user._id, targetTransactionId: tx._id, amount, currency,
+          transactionId: tx.transactionId || tx._id, adminRole: role });
+    }
     return res.json({ success: true, transaction: result.transaction || null, message: 'Transaction ' + decision + 'd successfully' });
   } catch (error) {
     console.error('VIP Channel transaction review:', error.message);
@@ -3926,6 +3951,44 @@ app.get('/api/main-admin/control-center/audit-logs', auth, mainAdminOnly, async 
   } catch (error) {
     console.error('Main Admin control center audit logs:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load admin activity logs' });
+  }
+});
+
+app.get('/api/main-admin/financial-activity', auth, mainAdminOnly, async (req, res) => {
+  try {
+    const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 200));
+    const rows = await Audit.find({
+      action: { $in: ['VIP_CHANNEL_BALANCE_ADD', 'VIP_CHANNEL_DEPOSIT_ACCEPT'] }
+    }).sort({ createdAt: -1, _id: -1 }).limit(limit).lean();
+    const ids = [...new Set(rows.map(row => String(row.adminId || '')).filter(Boolean))];
+    const [secondAdmins, vipAdmins] = await Promise.all([
+      ids.length ? AdminAccount.find({ _id: { $in: ids } }).select('username').lean() : [],
+      ids.length ? VipChannelAdmin.find({ _id: { $in: ids } }).select('username').lean() : []
+    ]);
+    const names = new Map([...secondAdmins, ...vipAdmins].map(row => [String(row._id), row.username]));
+    const userIds = [...new Set(rows.map(row => String(row.targetUserId || '')).filter(Boolean))];
+    const users = userIds.length ? await User.find({ _id: { $in: userIds } }).select('_id username').lean() : [];
+    const userNames = new Map(users.map(row => [String(row._id), row.username]));
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, activities: rows.map(row => ({
+      id: String(row._id),
+      admin: String(row.adminUsername || names.get(String(row.adminId || '')) || 'Main Admin'),
+      adminRole: String(row.adminRole || (String(row.action).includes('BALANCE') ? 'Administrator' : 'Administrator')),
+      action: row.action === 'VIP_CHANNEL_BALANCE_ADD' ? 'Balance Added' : 'Deposit Accepted',
+      actionCode: String(row.action || ''),
+      user: userNames.get(String(row.targetUserId || '')) || 'Unknown User',
+      userId: row.targetUserId ? String(row.targetUserId) : '',
+      amount: Number(row.amount || 0),
+      currency: String(row.currency || 'USDT'),
+      previousBalance: Number.isFinite(Number(row.previousBalance)) ? Number(row.previousBalance) : null,
+      newBalance: Number.isFinite(Number(row.newBalance)) ? Number(row.newBalance) : null,
+      transactionId: String(row.transactionId || row.targetTransactionId || ''),
+      details: String(row.details || ''),
+      createdAt: row.createdAt || null
+    })) });
+  } catch (error) {
+    console.error('Main Admin financial activity:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load financial activity records' });
   }
 });
 
