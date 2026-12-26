@@ -3958,34 +3958,55 @@ app.get('/api/main-admin/financial-activity', auth, mainAdminOnly, async (req, r
   try {
     const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 200));
     const rows = await Audit.find({
-      action: { $in: ['VIP_CHANNEL_BALANCE_ADD', 'VIP_CHANNEL_DEPOSIT_ACCEPT'] }
+      action: { $in: ['VIP_CHANNEL_BALANCE_ADD', 'VIP_CHANNEL_DEPOSIT_ACCEPT', 'VIP_CHANNEL_TRANSACTION_APPROVE'] }
     }).sort({ createdAt: -1, _id: -1 }).limit(limit).lean();
-    const ids = [...new Set(rows.map(row => String(row.adminId || '')).filter(Boolean))];
+    const transactionIds = [...new Set(rows.map(row => String(row.targetTransactionId || '')).filter(id => mongoose.isValidObjectId(id)))];
+    const transactions = transactionIds.length ? await Transaction.find({ _id: { $in: transactionIds } })
+      .select('_id type amount currency transactionId').lean() : [];
+    const transactionById = new Map(transactions.map(row => [String(row._id), row]));
+    const visibleRows = rows.filter(row => {
+      if (row.action !== 'VIP_CHANNEL_TRANSACTION_APPROVE') return true;
+      return String(transactionById.get(String(row.targetTransactionId || ''))?.type || '').toLowerCase() === 'deposit';
+    });
+    const ids = [...new Set(visibleRows.map(row => String(row.adminId || '')).filter(Boolean))];
     const [secondAdmins, vipAdmins] = await Promise.all([
       ids.length ? AdminAccount.find({ _id: { $in: ids } }).select('username').lean() : [],
       ids.length ? VipChannelAdmin.find({ _id: { $in: ids } }).select('username').lean() : []
     ]);
     const names = new Map([...secondAdmins, ...vipAdmins].map(row => [String(row._id), row.username]));
-    const userIds = [...new Set(rows.map(row => String(row.targetUserId || '')).filter(Boolean))];
+    const userIds = [...new Set(visibleRows.map(row => String(row.targetUserId || '')).filter(Boolean))];
     const users = userIds.length ? await User.find({ _id: { $in: userIds } }).select('_id username').lean() : [];
     const userNames = new Map(users.map(row => [String(row._id), row.username]));
     res.set('Cache-Control', 'no-store');
-    return res.json({ success: true, activities: rows.map(row => ({
-      id: String(row._id),
-      admin: String(row.adminUsername || names.get(String(row.adminId || '')) || 'Main Admin'),
-      adminRole: String(row.adminRole || (String(row.action).includes('BALANCE') ? 'Administrator' : 'Administrator')),
-      action: row.action === 'VIP_CHANNEL_BALANCE_ADD' ? 'Balance Added' : 'Deposit Accepted',
-      actionCode: String(row.action || ''),
-      user: userNames.get(String(row.targetUserId || '')) || 'Unknown User',
-      userId: row.targetUserId ? String(row.targetUserId) : '',
-      amount: Number(row.amount || 0),
-      currency: String(row.currency || 'USDT'),
-      previousBalance: Number.isFinite(Number(row.previousBalance)) ? Number(row.previousBalance) : null,
-      newBalance: Number.isFinite(Number(row.newBalance)) ? Number(row.newBalance) : null,
-      transactionId: String(row.transactionId || row.targetTransactionId || ''),
-      details: String(row.details || ''),
-      createdAt: row.createdAt || null
-    })) });
+    return res.json({ success: true, activities: visibleRows.map(row => {
+      const tx = transactionById.get(String(row.targetTransactionId || ''));
+      const detailText = String(row.details || '');
+      const balanceAmountMatch = detailText.match(/^\+?([0-9]+(?:\.[0-9]+)?)\s*([A-Z]{3,5})/i);
+      const newBalanceMatch = detailText.match(/new balance\s+([0-9]+(?:\.[0-9]+)?)/i);
+      const isBalanceAdd = row.action === 'VIP_CHANNEL_BALANCE_ADD';
+      const amount = Number(row.amount ?? (isBalanceAdd ? balanceAmountMatch?.[1] : tx?.amount) ?? 0);
+      const currency = String(row.currency || (isBalanceAdd ? balanceAmountMatch?.[2] : tx?.currency) || 'USDT').toUpperCase();
+      const newBalance = Number.isFinite(Number(row.newBalance)) ? Number(row.newBalance)
+        : (isBalanceAdd && newBalanceMatch ? Number(newBalanceMatch[1]) : null);
+      const previousBalance = Number.isFinite(Number(row.previousBalance)) ? Number(row.previousBalance)
+        : (isBalanceAdd && newBalance !== null ? Number((newBalance - amount).toFixed(2)) : null);
+      return {
+        id: String(row._id),
+        admin: String(row.adminUsername || names.get(String(row.adminId || '')) || 'Main Admin'),
+        adminRole: String(row.adminRole || 'Administrator'),
+        action: isBalanceAdd ? 'Balance Added' : 'Deposit Accepted',
+        actionCode: isBalanceAdd ? 'VIP_CHANNEL_BALANCE_ADD' : 'VIP_CHANNEL_DEPOSIT_ACCEPT',
+        user: userNames.get(String(row.targetUserId || '')) || 'Unknown User',
+        userId: row.targetUserId ? String(row.targetUserId) : '',
+        amount: Number.isFinite(amount) ? amount : 0,
+        currency,
+        previousBalance,
+        newBalance,
+        transactionId: String(row.transactionId || tx?.transactionId || row.targetTransactionId || ''),
+        details: detailText,
+        createdAt: row.createdAt || null
+      };
+    }) });
   } catch (error) {
     console.error('Main Admin financial activity:', error.message);
     return res.status(500).json({ success: false, message: 'Unable to load financial activity records' });
