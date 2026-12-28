@@ -113,7 +113,39 @@ table tbody tr td input:focus,table tbody tr td select:focus,table tbody tr td t
 
 </style>
 <link rel="stylesheet" href="./sweet-admin-premium.css?v=5"><style id="sweet-vip-chat-bot-style">.vip-chat-body .msg.bot{align-self:flex-start;margin-right:auto;background:#17352f;color:#e5fff5;border:1px solid #347a67;border-bottom-left-radius:5px}.vip-chat-body .msg.bot .sender-label{color:#a7e6d2}</style>
-</head>
+<style id="sweet-admin-desktop-hover-effect">
+/* Desktop mouse hover polish shared by Main Admin and Second Admin. Touch devices are unchanged. */
+@media (hover:hover) and (pointer:fine) and (min-width:700px){
+ body.sweet-premium-admin button:not(:disabled),
+ body.sweet-premium-admin a[href],
+ body.sweet-premium-admin [role="button"]:not([aria-disabled="true"]),
+ body.sweet-premium-admin summary{
+  transform-origin:center;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease,border-color .18s ease!important;
+ }
+ body.sweet-premium-admin button:not(:disabled):hover,
+ body.sweet-premium-admin a[href]:hover,
+ body.sweet-premium-admin [role="button"]:not([aria-disabled="true"]):hover,
+ body.sweet-premium-admin summary:hover{
+  transform:translateY(-2px) scale(1.035)!important;
+  filter:brightness(1.08);
+  box-shadow:0 7px 18px #0006;
+  z-index:2;
+  position:relative;
+ }
+ body.sweet-premium-admin button:not(:disabled):active,
+ body.sweet-premium-admin a[href]:active,
+ body.sweet-premium-admin [role="button"]:not([aria-disabled="true"]):active{
+  transform:translateY(0) scale(.985)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ body.sweet-premium-admin button,
+ body.sweet-premium-admin a[href],
+ body.sweet-premium-admin [role="button"],
+ body.sweet-premium-admin summary{transition:none!important}
+}
+</style></head>
 <body class="sweet-premium-admin">
 <header><div class="brand"><img id="adminBrandLogo" alt="Platform logo" style="display:none;width:82px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:5px"><span id="adminBrandName">Sweet</span><small>PLATFORM CONTROL CENTER</small></div><div class="right"><div id="sweetLanguagePicker" class="sweet-language-picker"><button type="button" id="sweetLanguageToggle" class="ghost" aria-label="Choose language" title="Choose language" aria-haspopup="true" aria-expanded="false" onclick="toggleSweetAdminLanguage()">🌐</button><div id="sweetLanguageMenu" class="sweet-language-menu hidden" role="menu" aria-label="Choose language"><button type="button" role="menuitem" onclick="setSweetAdminLanguage('en')">English</button><button type="button" role="menuitem" onclick="setSweetAdminLanguage('zh')">中文</button></div></div><span id="who" class="muted"></span><button id="operations" class="primary hidden" onclick="location.href='vip-channel-operations.html'">Operations</button><button id="logout" class="ghost hidden" onclick="logout()">Logout</button></div></header>
 <main>
