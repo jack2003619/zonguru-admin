@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('crypto');
 const nodemailer=require('nodemailer');
-module.exports=function register(app,{mongoose,auth,isSuperAdmin,JWT_SECRET,hashPassword,verifyPassword,audit}){
+module.exports=function register(app,{mongoose,auth,isSuperAdmin,hashPassword,checkCurrentPassword,audit}){
  const S=mongoose.models.MainAdminRecoverySetting||mongoose.model('MainAdminRecoverySetting',new mongoose.Schema({key:String,value:mongoose.Schema.Types.Mixed,updatedAt:Date},{collection:'main_admin_recovery_settings'}));
  const O=mongoose.models.MainAdminRecoveryOtp||mongoose.model('MainAdminRecoveryOtp',new mongoose.Schema({email:String,purpose:String,hash:String,expiresAt:Date,attempts:Number,createdAt:Date,usedAt:Date},{collection:'main_admin_recovery_otps'}));
  const emailOK=e=>/^[^\s@]+@gmail\.com$/i.test(String(e||'').trim());
