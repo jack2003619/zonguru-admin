@@ -17,6 +17,7 @@ const MONGO_URL = process.env.MONGO_URL;
 const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'admin').trim();
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '');
 let mainAdminSecurity = { isEnabled: async () => false, verify: async () => false, recordLogin: async () => {} };
+let mainAdminRecovery = { getPasswordHash: async () => '' };
 
 if (!MONGO_URL) {
   console.error('ERROR: MONGO_URL is not set.');
@@ -1652,7 +1653,9 @@ app.post('/api/admin/login', async (req, res) => {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
 
-    if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+    const recoveryHash = await mainAdminRecovery.getPasswordHash();
+    const passwordOK = recoveryHash ? await verifyPassword(password, recoveryHash) : password === ADMIN_PASSWORD;
+    if (username === ADMIN_USERNAME && passwordOK) {
       if (await mainAdminSecurity.isEnabled()) {
         const otp = String(req.body?.otp || '').trim();
         if (!otp) return res.status(200).json({ success: false, twoFactorRequired: true, message: 'Enter your 6-digit authenticator code' });
@@ -4014,6 +4017,7 @@ app.get('/api/main-admin/financial-activity', auth, mainAdminOnly, async (req, r
 });
 
 mainAdminSecurity = require('./main-admin-security')(app, { mongoose, auth, isSuperAdmin, JWT_SECRET, audit });
+mainAdminRecovery = require('./main-admin-recovery')(app, { mongoose, auth, isSuperAdmin, hashPassword, checkCurrentPassword: async (password) => { const stored = await mainAdminRecovery.getPasswordHash(); return stored ? verifyPassword(password, stored) : password === ADMIN_PASSWORD; }, audit });
 
 // Start HTTP immediately so Render health checks can succeed even while MongoDB connects.
 const server = app.listen(PORT, () => console.log(`Sweet admin server running on port ${PORT}`));
