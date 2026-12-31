@@ -1319,7 +1319,7 @@ async function loadVipChatConversation(forceBottom=false){
     const chatId=selectedVipChatUser.isGuest?String(selectedVipChatUser._id).replace(/^guest:/,''):String(selectedVipChatUser._id);
     const d=await request(prefix+(selectedVipChatUser.isGuest?'guest-chats/':'chats/')+encodeURIComponent(chatId));
     const rows=Array.isArray(d.messages)?d.messages:[];
-    if(d.user&&selectedVipChatUser){selectedVipChatUser={...selectedVipChatUser,...d.user};selectedVipChatUser.online=!!selectedVipChatUser.lastSeenAt&&(Date.now()-new Date(selectedVipChatUser.lastSeenAt).getTime()<=75000);renderVipChatHead();}
+    if(d.user&&selectedVipChatUser){selectedVipChatUser={...selectedVipChatUser,...d.user};const seenAge=selectedVipChatUser.lastSeenAt?Date.now()-new Date(selectedVipChatUser.lastSeenAt).getTime():Infinity;selectedVipChatUser.online=seenAge>=0&&seenAge<=75000;renderVipChatHead();}
     const renderKey=JSON.stringify(rows.map(m=>[String(m._id||m.id||''),m.sender||'',m.text||'',m.image||'',m.createdAt||'',!!m.read]));
     vipChatCurrentMessages=rows;
     const body=$('vipChatBody');
