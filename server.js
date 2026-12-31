@@ -3361,7 +3361,7 @@ async function vipChannelChatList(req, res, isMain) {
       const latestMessage = latestByUser.get(String(u._id)) || null;
       return {
         userId: String(u._id), username: u.username || '', email: u.email || '', phone: u.phone || '',
-        avatarUrl: u.avatarUrl || '', lastSeenAt: u.lastSeenAt || null, online: !!u.lastSeenAt && (Date.now() - new Date(u.lastSeenAt).getTime() <= 75000),
+        avatarUrl: u.avatarUrl || '', lastSeenAt: u.lastSeenAt || null, online: !!u.lastSeenAt && (Date.now() - new Date(u.lastSeenAt).getTime() >= 0) && (Date.now() - new Date(u.lastSeenAt).getTime() <= 75000),
         vipAdmin: u.vipChannelOwnerAdminUsername || '', latestMessage, unreadCount, unread: unreadCount > 0
       };
     });
