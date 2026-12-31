@@ -12,10 +12,28 @@ module.exports=function register(app,{mongoose,auth,isSuperAdmin,hashPassword,ch
   if(recent)throw Error('Please wait 60 seconds before requesting another code.');
   if(!sender()||!process.env.GMAIL_SMTP_APP_PASSWORD)throw Error('Gmail SMTP is not configured on the Admin API.');
   const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
-  await O.create({email,purpose,hash:hash(code),expiresAt:new Date(Date.now()+300000),attempts:0,createdAt:new Date(),usedAt:null});
+  const expiresAt=new Date(Date.now()+300000);
   const port=Number(process.env.GMAIL_SMTP_PORT||465);
-  const transport=nodemailer.createTransport({host:process.env.GMAIL_SMTP_HOST||'smtp.gmail.com',port,secure:port===465,auth:{user:sender(),pass:String(process.env.GMAIL_SMTP_APP_PASSWORD).replace(/\s/g,'')}});
-  await transport.sendMail({from:process.env.GMAIL_SMTP_FROM||sender(),to:email,subject:'Sweet Main Admin verification code',text:'Your verification code is '+code+'. It expires in 5 minutes. If you did not request it, ignore this email.'});
+  const transport=nodemailer.createTransport({host:process.env.GMAIL_SMTP_HOST||'smtp.gmail.com',port,secure:port===465,auth:{user:sender(),pass:String(process.env.GMAIL_SMTP_APP_PASSWORD).replace(/\\s/g,'')}});
+  const purposeLabel=purpose==='reset'?'password reset':'recovery Gmail verification';
+  const text='Sweet Main Admin\\n\\nYour verification code is: '+code+'\\n\\nThis code expires in 5 minutes and can only be used once. If you did not request this code, you can safely ignore this email.\\n\\nSweet Main Admin Security';
+  const html='<!doctype html><html><body style="margin:0;padding:24px;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#172033"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e6eaf0;border-radius:14px;padding:28px"><div style="font-size:13px;font-weight:700;letter-spacing:1px;color:#64748b">SWEET MAIN ADMIN</div><h2 style="margin:18px 0 8px;font-size:22px">Your verification code</h2><p style="margin:0 0 20px;color:#475569;line-height:1.5">Use this code to complete your '+purposeLabel+'.</p><div style="padding:18px;background:#f1f5f9;border-radius:10px;text-align:center;font-size:32px;font-weight:700;letter-spacing:8px;color:#0f172a">'+code+'</div><p style="margin:20px 0 8px;color:#475569;line-height:1.5">This code expires in <strong>5 minutes</strong> and can only be used once.</p><p style="margin:0;color:#64748b;font-size:13px;line-height:1.5">If you did not request this code, you can safely ignore this email.</p><hr style="border:0;border-top:1px solid #e6eaf0;margin:24px 0 14px"><div style="font-size:12px;color:#94a3b8">Sweet Main Admin Security</div></div></body></html>';
+  const record=await O.create({email,purpose,hash:hash(code),expiresAt,attempts:0,createdAt:new Date(),usedAt:null});
+  try{
+   await transport.sendMail({
+    from:{name:'Sweet Main Admin',address:sender()},
+    to:email,
+    replyTo:sender(),
+    envelope:{from:sender(),to:email},
+    subject:'Your Sweet Main Admin verification code',
+    text,
+    html,
+    headers:{'Auto-Submitted':'auto-generated','X-Auto-Response-Suppress':'All'}
+   });
+  }catch(err){
+   await O.deleteOne({_id:record._id});
+   throw Error('Gmail could not send the verification email. Please try again later.');
+  }
  }
  async function verify(email,purpose,code){
   const row=await O.findOne({email,purpose,usedAt:null}).sort({createdAt:-1});
