@@ -10,6 +10,7 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "8.24.12",
+    "nodemailer": "^6.9.16",
     "franc-min": "^6.2.0"
   }
 }
